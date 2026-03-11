@@ -45,7 +45,7 @@ public class SimplePoseEstimationService : IPoseEstimationService
         });
     }
 
-    public async IAsyncEnumerable<FramePoseResult> AnalyzeVideoAsync(VideoSource video, IProgress<double> progress, [EnumeratorCancellation] CancellationToken cancellationToken)
+    public async IAsyncEnumerable<FramePoseResult> AnalyzeVideoAsync(VideoInfo video, IProgress<double> progress, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         for (int i = 0; i < Math.Min(300, video.TotalFrames); i++) // 简化：最多处理300帧，加快速度
         {
@@ -74,16 +74,16 @@ public class SimplePoseEstimationService : IPoseEstimationService
             Timestamp = poseResult.Timestamp,
             
             // 生成有变化趋势的模拟数据
-            SpeedKmh = Math.Round(50 + Math.Sin(frame * 0.02) * 20 + Random.Shared.NextDouble() * 5, 1),
-            EdgeAngle = Math.Round(10 + Math.Sin(frame * 0.03) * 15 + Random.Shared.NextDouble() * 3, 1),
-            GForce = Math.Round(1 + Math.Cos(frame * 0.025) * 0.8 + Random.Shared.NextDouble() * 0.2, 1),
+            SpeedKmh = System.Math.Round(50 + System.Math.Sin(frame * 0.02) * 20 + Random.Shared.NextDouble() * 5, 1),
+            EdgeAngle = System.Math.Round(10 + System.Math.Sin(frame * 0.03) * 15 + Random.Shared.NextDouble() * 3, 1),
+            GForce = System.Math.Round(1 + System.Math.Cos(frame * 0.025) * 0.8 + Random.Shared.NextDouble() * 0.2, 1),
             
-            KneeAngle = Math.Round(135 + Math.Sin(frame * 0.015) * 20 + Random.Shared.NextDouble() * 5, 1),
-            HipAngle = Math.Round(90 + Math.Sin(frame * 0.02) * 15 + Random.Shared.NextDouble() * 4, 1),
-            ShoulderAngle = Math.Round(10 + Math.Cos(frame * 0.018) * 8 + Random.Shared.NextDouble() * 3, 1),
+            KneeAngle = System.Math.Round(135 + System.Math.Sin(frame * 0.015) * 20 + Random.Shared.NextDouble() * 5, 1),
+            HipAngle = System.Math.Round(90 + System.Math.Sin(frame * 0.02) * 15 + Random.Shared.NextDouble() * 4, 1),
+            ShoulderAngle = System.Math.Round(10 + System.Math.Cos(frame * 0.018) * 8 + Random.Shared.NextDouble() * 3, 1),
             
-            BalanceScore = Math.Clamp(80 + Math.Sin(frame * 0.03) * 15 + Random.Shared.NextDouble() * 5, 0, 100),
-            PostureScore = Math.Clamp(75 + Math.Cos(frame * 0.022) * 20 + Random.Shared.NextDouble() * 5, 0, 100)
+            BalanceScore = System.Math.Clamp(80 + System.Math.Sin(frame * 0.03) * 15 + Random.Shared.NextDouble() * 5, 0, 100),
+            PostureScore = System.Math.Clamp(75 + System.Math.Cos(frame * 0.022) * 20 + Random.Shared.NextDouble() * 5, 0, 100)
         };
 
         return metrics;

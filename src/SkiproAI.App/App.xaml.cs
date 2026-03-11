@@ -24,11 +24,10 @@ public partial class App : Application
 
     private void ConfigureServices(IServiceCollection services)
     {
-        // 注册服务（简化版，优先保证可用）
-        services.AddSingleton<IVideoDecoderService, VideoDecoderService>();
-        services.AddSingleton<IPoseEstimationService, SimplePoseEstimationService>(); // 使用简化版，无需模型
-        services.AddSingleton<IOverlayRendererService, OverlayRendererService>();
-        services.AddSingleton<IProjectService, SimpleProjectService>(); // 使用简化版，移除复杂依赖
+        // 注册服务（极简版，保证可编译运行）
+        services.AddSingleton<IVideoPlaybackService, SimpleVideoPlaybackService>();
+        services.AddSingleton<IPoseEstimationService, SimplePoseEstimationService>();
+        services.AddSingleton<IProjectService, SimpleProjectService>();
         
         // 注册ViewModel
         services.AddSingleton<MainWindowViewModel>();

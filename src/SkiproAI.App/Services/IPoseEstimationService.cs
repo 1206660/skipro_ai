@@ -25,7 +25,7 @@ public interface IPoseEstimationService
     /// <summary>
     /// 批量分析视频的所有帧
     /// </summary>
-    IAsyncEnumerable<FramePoseResult> AnalyzeVideoAsync(VideoSource video, IProgress<double> progress, CancellationToken cancellationToken);
+    IAsyncEnumerable<FramePoseResult> AnalyzeVideoAsync(VideoInfo video, IProgress<double> progress, CancellationToken cancellationToken);
     
     /// <summary>
     /// 从姿态结果计算滑雪指标
