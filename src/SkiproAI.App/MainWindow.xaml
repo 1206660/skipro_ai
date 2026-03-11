@@ -4,7 +4,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:SkiproAI.App"
-        xmlns:controls="clr-namespace:SkiproAI.App.Controls"
+        <!-- xmlns:controls="clr-namespace:SkiproAI.App.Controls" 暂时注释，Controls目录不存在 -->
         xmlns:oxy="http://oxyplot.org/wpf"
         mc:Ignorable="d"
         Title="Skipro AI - v1.0" Height="900" Width="1400"

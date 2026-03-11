@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using SkiproAI.App.Models;
@@ -44,7 +45,7 @@ public class SimplePoseEstimationService : IPoseEstimationService
         });
     }
 
-    public async IAsyncEnumerable<FramePoseResult> AnalyzeVideoAsync(VideoSource video, IProgress<double> progress, CancellationToken cancellationToken)
+    public async IAsyncEnumerable<FramePoseResult> AnalyzeVideoAsync(VideoSource video, IProgress<double> progress, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         for (int i = 0; i < Math.Min(300, video.TotalFrames); i++) // 简化：最多处理300帧，加快速度
         {

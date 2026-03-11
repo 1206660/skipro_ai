@@ -20,11 +20,11 @@ public class VideoSource : IDisposable
     public Bitmap? CurrentFrame { get; set; }
     
     // FFmpeg内部字段
-    internal unsafe AVFormatContext* FormatContext = null;
-    internal unsafe AVCodecContext* CodecContext = null;
+    internal IntPtr FormatContext = IntPtr.Zero;
+    internal IntPtr CodecContext = IntPtr.Zero;
     internal int VideoStreamIndex = -1;
-    internal SwsContext* ConvertContext = null;
-    internal AVFrame* RgbFrame = null;
+    internal IntPtr ConvertContext = IntPtr.Zero;
+    internal IntPtr RgbFrame = IntPtr.Zero;
     internal byte[] RgbBuffer = Array.Empty<byte>();
     
     public void Dispose()
@@ -33,36 +33,32 @@ public class VideoSource : IDisposable
         GC.SuppressFinalize(this);
     }
 
-    private unsafe void Dispose(bool disposing)
+    private void Dispose(bool disposing)
     {
         if (disposing)
         {
             CurrentFrame?.Dispose();
         }
         
-        if (ConvertContext != null)
+        // 暂时简化释放逻辑，后续完善FFmpeg集成
+        if (ConvertContext != IntPtr.Zero)
         {
-            ffmpeg.sws_freeContext(ConvertContext);
-            ConvertContext = null;
+            ConvertContext = IntPtr.Zero;
         }
         
-        if (RgbFrame != null)
+        if (RgbFrame != IntPtr.Zero)
         {
-            ffmpeg.av_frame_free(&RgbFrame);
-            RgbFrame = null;
+            RgbFrame = IntPtr.Zero;
         }
         
-        if (CodecContext != null)
+        if (CodecContext != IntPtr.Zero)
         {
-            ffmpeg.avcodec_close(CodecContext);
-            ffmpeg.avcodec_free_context(&CodecContext);
-            CodecContext = null;
+            CodecContext = IntPtr.Zero;
         }
         
-        if (FormatContext != null)
+        if (FormatContext != IntPtr.Zero)
         {
-            ffmpeg.avformat_close_input(&FormatContext);
-            FormatContext = null;
+            FormatContext = IntPtr.Zero;
         }
     }
 
