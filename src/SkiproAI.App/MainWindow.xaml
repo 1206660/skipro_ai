@@ -86,9 +86,17 @@
 
                         <!-- 时间显示 -->
                         <StackPanel Grid.Column="2" Orientation="Horizontal">
-                            <TextBlock Text="{Binding CurrentTime, StringFormat={}{0:hh\\:mm\\:ss}} / {Binding TotalTime, StringFormat={}{0:hh\\:mm\\:ss}}"
-                                       Foreground="White" VerticalAlignment="Center"
-                                       FontFamily="Consolas" Margin="0 0 10 0" />
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{Binding CurrentTime, StringFormat={}{0:hh\\:mm\\:ss}}"
+                                           Foreground="White" VerticalAlignment="Center"
+                                           FontFamily="Consolas" />
+                                <TextBlock Text=" / "
+                                           Foreground="White" VerticalAlignment="Center"
+                                           FontFamily="Consolas" />
+                                <TextBlock Text="{Binding TotalTime, StringFormat={}{0:hh\\:mm\\:ss}}"
+                                           Foreground="White" VerticalAlignment="Center"
+                                           FontFamily="Consolas" />
+                            </StackPanel>
                             <CheckBox Content="Show Pose" Foreground="White" 
                                       IsChecked="True" Margin="0 0 10 0" VerticalAlignment="Center" />
                             <CheckBox Content="Show Metrics" Foreground="White" 
