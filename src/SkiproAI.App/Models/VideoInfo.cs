@@ -13,4 +13,5 @@ public class VideoInfo
     public int Height { get; set; }
     public double Fps { get; set; } = 30.0;
     public TimeSpan TotalDuration { get; set; }
+    public int TotalFrames => (int)(TotalDuration.TotalSeconds * Fps);
 }

@@ -9,8 +9,6 @@ namespace SkiproAI.App;
 /// </summary>
 public partial class App : Application
 {
-    public static new App Current => (App)Application.Current;
-
     protected override void OnStartup(StartupEventArgs e)
     {
         var services = new ServiceCollection();

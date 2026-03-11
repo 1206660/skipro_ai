@@ -1,5 +1,6 @@
 using System;
 using System.Threading.Tasks;
+using System.Windows.Controls;
 
 namespace SkiproAI.App.Services;
 
@@ -8,6 +9,11 @@ namespace SkiproAI.App.Services;
 /// </summary>
 public interface IVideoPlaybackService
 {
+    /// <summary>
+    /// 设置MediaElement控件
+    /// </summary>
+    void SetMediaElements(MediaElement primary, MediaElement secondary);
+    
     /// <summary>
     /// 加载视频文件
     /// </summary>
