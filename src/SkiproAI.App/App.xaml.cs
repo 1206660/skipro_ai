@@ -1,7 +1,6 @@
 using System.Windows;
 using Microsoft.Extensions.DependencyInjection;
-using SkiproAI.Core.Abstractions;
-using SkiproAI.Infrastructure.Configuration;
+using SkiproAI.App.Services;
 
 namespace SkiproAI.App;
 
@@ -10,30 +9,30 @@ namespace SkiproAI.App;
 /// </summary>
 public partial class App : Application
 {
-    public static IServiceProvider ServiceProvider { get; private set; } = null!;
+    public IServiceProvider ServiceProvider { get; private set; }
 
     protected override void OnStartup(StartupEventArgs e)
     {
         var serviceCollection = new ServiceCollection();
         ConfigureServices(serviceCollection);
-        
         ServiceProvider = serviceCollection.BuildServiceProvider();
-        
-        base.OnStartup(e);
+
+        var mainWindow = ServiceProvider.GetRequiredService<MainWindow>();
+        mainWindow.Show();
     }
 
     private void ConfigureServices(IServiceCollection services)
     {
-        // Register core services
-        services.AddCoreServices();
+        // 注册服务
+        services.AddSingleton<IVideoDecoderService, VideoDecoderService>();
+        services.AddSingleton<IPoseEstimationService, MediaPipePoseEstimationService>();
+        services.AddSingleton<IOverlayRendererService, OverlayRendererService>();
+        services.AddSingleton<IProjectService, ProjectService>();
         
-        // Register infrastructure services
-        services.AddInfrastructureServices();
+        // 注册ViewModel
+        services.AddSingleton<MainWindowViewModel>();
         
-        // Register ViewModels
-        services.AddTransient<MainWindowViewModel>();
-        
-        // Register Windows
+        // 注册主窗口
         services.AddTransient<MainWindow>();
     }
 }

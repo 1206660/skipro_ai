@@ -1,16 +1,26 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
-using FFmpeg.AutoGen;
+using OxyPlot;
+using OxyPlot.Axes;
+using OxyPlot.Series;
+using SkiproAI.App.Models;
+using SkiproAI.App.Services;
 
 namespace SkiproAI.App;
 
 public partial class MainWindowViewModel : ObservableObject
 {
+    private readonly IVideoDecoderService _videoDecoderService;
+    private readonly IPoseEstimationService _poseEstimationService;
+    private readonly IProjectService _projectService;
+    private readonly IOverlayRendererService _overlayRendererService;
+
     [ObservableProperty]
-    private string _title = "Skipro AI - MVP";
+    private string _title = "Skipro AI - v1.0";
     
     [ObservableProperty]
     private bool _isPlaying = false;
@@ -31,93 +41,137 @@ public partial class MainWindowViewModel : ObservableObject
     private int _totalFrames = 0;
     
     [ObservableProperty]
-    private double _speed = 0;
+    private VideoSource? _primaryVideo;
     
     [ObservableProperty]
-    private double _angle = 0;
+    private VideoSource? _secondaryVideo;
     
     [ObservableProperty]
-    private double _gForce = 0;
+    private SkiMetrics? _currentMetrics;
     
     [ObservableProperty]
-    private Bitmap? _currentFrame;
+    private FramePoseResult? _currentPoseResult;
     
+    [ObservableProperty]
+    private ProjectSession? _currentProject;
+
     public bool IsSeeking { get; set; } = false;
     
-    // FFmpeg相关字段
-    private unsafe AVFormatContext* _formatContext = null;
-    private unsafe AVCodecContext* _codecContext = null;
-    private int _videoStreamIndex = -1;
-    private double _fps = 0;
     private CancellationTokenSource? _playCts;
-    private Random _random = new Random();
+    private PlotModel? _speedAnglePlotModel;
+    private PlotModel? _posturePlotModel;
+    private readonly LineSeries _speedSeries = new() { Title = "Speed (km/h)", Color = OxyColors.Green };
+    private readonly LineSeries _angleSeries = new() { Title = "Edge Angle (°)", Color = OxyColors.Blue };
+    private readonly LineSeries _balanceSeries = new() { Title = "Balance Score", Color = OxyColors.Teal };
+    private readonly LineSeries _postureSeries = new() { Title = "Posture Score", Color = OxyColors.Red };
 
-    public unsafe void LoadVideo(string filePath)
+    public MainWindowViewModel(
+        IVideoDecoderService videoDecoderService,
+        IPoseEstimationService poseEstimationService,
+        IProjectService projectService,
+        IOverlayRendererService overlayRendererService)
     {
-        // 清理之前的资源
-        CleanupResources();
+        _videoDecoderService = videoDecoderService;
+        _poseEstimationService = poseEstimationService;
+        _projectService = projectService;
+        _overlayRendererService = overlayRendererService;
         
-        fixed (AVFormatContext** formatContextPtr = &_formatContext)
-        {
-            if (ffmpeg.avformat_open_input(formatContextPtr, filePath, null, null) != 0)
-            {
-                MessageBox.Show("Could not open video file");
-                return;
-            }
-        }
+        // 初始化Pose服务
+        _ = InitializePoseServiceAsync();
+        
+        // 初始化图表
+        InitializePlots();
+    }
 
-        if (ffmpeg.avformat_find_stream_info(_formatContext, null) < 0)
+    private async Task InitializePoseServiceAsync()
+    {
+        try
         {
-            MessageBox.Show("Could not find stream information");
-            return;
+            await _poseEstimationService.InitializeAsync();
         }
-
-        // 查找视频流
-        for (int i = 0; i < _formatContext->nb_streams; i++)
+        catch (Exception ex)
         {
-            if (_formatContext->streams[i]->codecpar->codec_type == AVMediaType.AVMEDIA_TYPE_VIDEO)
-            {
-                _videoStreamIndex = i;
-                break;
-            }
+            System.Diagnostics.Debug.WriteLine($"Pose service initialization failed: {ex.Message}");
         }
+    }
 
-        if (_videoStreamIndex == -1)
-        {
-            MessageBox.Show("Could not find video stream");
-            return;
-        }
+    private void InitializePlots()
+    {
+        // 速度和角度图表
+        _speedAnglePlotModel = new PlotModel { Background = OxyColors.Transparent, TextColor = OxyColors.White };
+        _speedAnglePlotModel.Axes.Add(new LinearAxis 
+        { 
+            Position = AxisPosition.Bottom, 
+            Title = "Frame",
+            TextColor = OxyColors.LightGray,
+            TitleColor = OxyColors.LightGray
+        });
+        _speedAnglePlotModel.Axes.Add(new LinearAxis 
+        { 
+            Position = AxisPosition.Left, 
+            Title = "Speed (km/h)",
+            TextColor = OxyColors.LightGray,
+            TitleColor = OxyColors.LightGray,
+            Key = "SpeedAxis"
+        });
+        _speedAnglePlotModel.Axes.Add(new LinearAxis 
+        { 
+            Position = AxisPosition.Right, 
+            Title = "Angle (°)",
+            TextColor = OxyColors.LightGray,
+            TitleColor = OxyColors.LightGray,
+            Key = "AngleAxis"
+        });
+        
+        _speedSeries.YAxisKey = "SpeedAxis";
+        _angleSeries.YAxisKey = "AngleAxis";
+        _speedAnglePlotModel.Series.Add(_speedSeries);
+        _speedAnglePlotModel.Series.Add(_angleSeries);
+        
+        // 姿态得分图表
+        _posturePlotModel = new PlotModel { Background = OxyColors.Transparent, TextColor = OxyColors.White };
+        _posturePlotModel.Axes.Add(new LinearAxis 
+        { 
+            Position = AxisPosition.Bottom, 
+            Title = "Frame",
+            TextColor = OxyColors.LightGray,
+            TitleColor = OxyColors.LightGray
+        });
+        _posturePlotModel.Axes.Add(new LinearAxis 
+        { 
+            Position = AxisPosition.Left, 
+            Title = "Score",
+            Minimum = 0,
+            Maximum = 100,
+            TextColor = OxyColors.LightGray,
+            TitleColor = OxyColors.LightGray
+        });
+        
+        _posturePlotModel.Series.Add(_balanceSeries);
+        _posturePlotModel.Series.Add(_postureSeries);
+    }
 
-        // 获取解码器参数
-        var codecParams = _formatContext->streams[_videoStreamIndex]->codecpar;
-        var codec = ffmpeg.avcodec_find_decoder(codecParams->codec_id);
-        if (codec == null)
-        {
-            MessageBox.Show("Unsupported codec");
-            return;
-        }
-
-        // 创建解码器上下文
-        _codecContext = ffmpeg.avcodec_alloc_context3(codec);
-        if (ffmpeg.avcodec_parameters_to_context(_codecContext, codecParams) < 0)
-        {
-            MessageBox.Show("Could not copy codec parameters");
-            return;
-        }
-
-        if (ffmpeg.avcodec_open2(_codecContext, codec, null) < 0)
-        {
-            MessageBox.Show("Could not open codec");
-            return;
-        }
-
-        // 获取视频信息
-        _totalFrames = (int)_formatContext->streams[_videoStreamIndex]->nb_frames;
-        _fps = ffmpeg.av_q2d(_formatContext->streams[_videoStreamIndex]->r_frame_rate);
-        _totalTime = TimeSpan.FromSeconds(_totalFrames / _fps);
+    public async void LoadPrimaryVideo(string filePath)
+    {
+        PrimaryVideo = await _videoDecoderService.LoadVideoAsync(filePath, Path.GetFileName(filePath));
+        UpdateVideoInfo();
+        
+        // 创建新项目
+        CurrentProject = _projectService.CreateProject(
+            Path.GetFileNameWithoutExtension(filePath),
+            "Ski analysis project",
+            filePath);
         
         // 读取第一帧
-        ReadFrame(0);
+        await ReadFrame(0);
+    }
+
+    public async void LoadSecondaryVideo(string filePath)
+    {
+        SecondaryVideo = await _videoDecoderService.LoadVideoAsync(filePath, Path.GetFileName(filePath));
+        
+        // 读取第一帧
+        await ReadSecondaryFrame(0);
     }
 
     public void TogglePlayPause()
@@ -134,7 +188,7 @@ public partial class MainWindowViewModel : ObservableObject
 
     public void Play()
     {
-        if (_codecContext == null) return;
+        if (PrimaryVideo == null) return;
         
         IsPlaying = true;
         _playCts = new CancellationTokenSource();
@@ -150,7 +204,7 @@ public partial class MainWindowViewModel : ObservableObject
                         NextFrame();
                     });
                 }
-                await Task.Delay((int)(1000 / _fps));
+                await Task.Delay((int)(1000 / PrimaryVideo.Fps));
             }
         }, _playCts.Token);
     }
@@ -161,19 +215,19 @@ public partial class MainWindowViewModel : ObservableObject
         _playCts?.Cancel();
     }
 
-    public void PreviousFrame()
+    public async void PreviousFrame()
     {
-        if (_currentFrameNumber > 0)
+        if (CurrentFrameNumber > 0)
         {
-            ReadFrame(_currentFrameNumber - 1);
+            await ReadFrame(CurrentFrameNumber - 1);
         }
     }
 
-    public void NextFrame()
+    public async void NextFrame()
     {
-        if (_currentFrameNumber < _totalFrames - 1)
+        if (PrimaryVideo != null && CurrentFrameNumber < PrimaryVideo.TotalFrames - 1)
         {
-            ReadFrame(_currentFrameNumber + 1);
+            await ReadFrame(CurrentFrameNumber + 1);
         }
         else
         {
@@ -181,110 +235,227 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    public void SeekToPosition(double position)
+    public async void SeekToPosition(double position)
     {
-        var frameNumber = (int)(position / 100 * _totalFrames);
-        ReadFrame(frameNumber);
+        if (PrimaryVideo == null) return;
+        
+        var frameNumber = (int)(position / 100 * PrimaryVideo.TotalFrames);
+        await ReadFrame(frameNumber);
     }
 
-    private unsafe void ReadFrame(int frameNumber)
+    public async Task RunPoseAnalysisAsync()
     {
-        if (_codecContext == null || _formatContext == null) return;
+        if (PrimaryVideo == null || CurrentProject == null)
+            throw new InvalidOperationException("Please load a video first");
         
-        // 跳转到指定帧
-        var stream = _formatContext->streams[_videoStreamIndex];
-        var timestamp = (long)(frameNumber * stream->time_base.den / (stream->time_base.num * _fps));
-        ffmpeg.av_seek_frame(_formatContext, _videoStreamIndex, timestamp, ffmpeg.AVSEEK_FLAG_BACKWARD);
+        // 清空现有数据
+        CurrentProject.PoseResults.Clear();
+        CurrentProject.FrameMetrics.Clear();
+        ClearPlotData();
         
-        // 解码帧
-        var packet = ffmpeg.av_packet_alloc();
-        var frame = ffmpeg.av_frame_alloc();
-        
-        while (ffmpeg.av_read_frame(_formatContext, packet) >= 0)
+        var progress = new Progress<double>(p =>
         {
-            if (packet->stream_index == _videoStreamIndex)
+            Title = $"Skipro AI - Analyzing... {p:F0}%";
+        });
+        
+        await foreach (var poseResult in _poseEstimationService.AnalyzeVideoAsync(
+            PrimaryVideo, progress, CancellationToken.None))
+        {
+            CurrentProject.PoseResults.Add(poseResult);
+            var metrics = _poseEstimationService.CalculateMetrics(poseResult);
+            CurrentProject.FrameMetrics.Add(metrics);
+            
+            // 更新图表数据
+            _speedSeries.Points.Add(new DataPoint(poseResult.FrameNumber, metrics.SpeedKmh));
+            _angleSeries.Points.Add(new DataPoint(poseResult.FrameNumber, metrics.EdgeAngle));
+            _balanceSeries.Points.Add(new DataPoint(poseResult.FrameNumber, metrics.BalanceScore));
+            _postureSeries.Points.Add(new DataPoint(poseResult.FrameNumber, metrics.PostureScore));
+        }
+        
+        Title = "Skipro AI - v1.0";
+        
+        // 更新当前帧数据
+        if (CurrentFrameNumber < CurrentProject.FrameMetrics.Count)
+        {
+            CurrentMetrics = CurrentProject.FrameMetrics[CurrentFrameNumber];
+            CurrentPoseResult = CurrentProject.PoseResults[CurrentFrameNumber];
+        }
+        
+        RefreshPlots();
+    }
+
+    public async Task ExportVideoAsync(string outputPath, IProgress<double> progress)
+    {
+        if (CurrentProject == null)
+            throw new InvalidOperationException("No project to export");
+        
+        await _projectService.ExportVideoAsync(CurrentProject, outputPath, true, CancellationToken.None, progress);
+    }
+
+    public async Task ExportCsvAsync(string outputPath)
+    {
+        if (CurrentProject == null)
+            throw new InvalidOperationException("No project to export");
+        
+        await _projectService.ExportCsvDataAsync(CurrentProject, outputPath);
+    }
+
+    public async Task ExportReportAsync(string outputPath, string format)
+    {
+        if (CurrentProject == null)
+            throw new InvalidOperationException("No project to export");
+        
+        await _projectService.ExportReportAsync(CurrentProject, outputPath, format);
+    }
+
+    public async Task SaveProjectAsync(string filePath)
+    {
+        if (CurrentProject == null)
+            throw new InvalidOperationException("No project to save");
+        
+        await _projectService.SaveProjectAsync(CurrentProject, filePath);
+    }
+
+    public async Task LoadProjectAsync(string filePath)
+    {
+        CurrentProject = await _projectService.LoadProjectAsync(filePath);
+        
+        // 加载视频
+        if (!string.IsNullOrEmpty(CurrentProject.PrimaryVideoPath) && File.Exists(CurrentProject.PrimaryVideoPath))
+        {
+            await LoadVideoAsync(CurrentProject.PrimaryVideoPath, true);
+        }
+        
+        if (!string.IsNullOrEmpty(CurrentProject.SecondaryVideoPath) && File.Exists(CurrentProject.SecondaryVideoPath))
+        {
+            await LoadVideoAsync(CurrentProject.SecondaryVideoPath, false);
+        }
+        
+        // 更新图表
+        UpdatePlotFromProject();
+        RefreshPlots();
+    }
+
+    private async Task LoadVideoAsync(string filePath, bool isPrimary)
+    {
+        var video = await _videoDecoderService.LoadVideoAsync(filePath, Path.GetFileName(filePath));
+        
+        if (isPrimary)
+        {
+            PrimaryVideo = video;
+            UpdateVideoInfo();
+            await ReadFrame(0);
+        }
+        else
+        {
+            SecondaryVideo = video;
+            await ReadSecondaryFrame(0);
+        }
+    }
+
+    private async Task ReadFrame(int frameNumber)
+    {
+        if (PrimaryVideo == null) return;
+        
+        var frame = await _videoDecoderService.ReadFrameAsync(PrimaryVideo, frameNumber);
+        if (frame != null)
+        {
+            CurrentFrameNumber = frameNumber;
+            CurrentTime = TimeSpan.FromSeconds((double)frameNumber / PrimaryVideo.Fps);
+            Progress = (double)frameNumber / PrimaryVideo.TotalFrames * 100;
+            
+            // 获取当前帧的分析结果
+            if (CurrentProject?.PoseResults != null && frameNumber < CurrentProject.PoseResults.Count)
             {
-                ffmpeg.avcodec_send_packet(_codecContext, packet);
-                if (ffmpeg.avcodec_receive_frame(_codecContext, frame) == 0)
-                {
-                    // 转换为Bitmap
-                    CurrentFrame = ConvertToBitmap(frame, _codecContext->width, _codecContext->height);
-                    CurrentFrameNumber = frameNumber;
-                    CurrentTime = TimeSpan.FromSeconds(frameNumber / _fps);
-                    Progress = (double)frameNumber / _totalFrames * 100;
-                    
-                    // 生成模拟数据
-                    GenerateMockData();
-                    
-                    break;
-                }
+                CurrentPoseResult = CurrentProject.PoseResults[frameNumber];
+                CurrentMetrics = CurrentProject.FrameMetrics[frameNumber];
             }
-            ffmpeg.av_packet_unref(packet);
         }
         
-        ffmpeg.av_frame_free(&frame);
-        ffmpeg.av_packet_free(&packet);
+        // 同步副视频
+        if (SecondaryVideo != null)
+        {
+            await ReadSecondaryFrame(frameNumber);
+        }
     }
 
-    private unsafe Bitmap ConvertToBitmap(AVFrame* frame, int width, int height)
+    private async Task ReadSecondaryFrame(int frameNumber)
     {
-        // 简单的RGB转换（实际项目中需要正确的颜色空间转换）
-        var bitmap = new Bitmap(width, height, System.Drawing.Imaging.PixelFormat.Format24bppRgb);
-        var bitmapData = bitmap.LockBits(new Rectangle(0, 0, width, height), 
-            System.Drawing.Imaging.ImageLockMode.WriteOnly, bitmap.PixelFormat);
+        if (SecondaryVideo == null) return;
         
-        // 这里简化处理，实际需要YUV到RGB的转换
-        // MVP版本暂时用纯色填充
-        using (var g = Graphics.FromImage(bitmap))
-        {
-            g.Clear(Color.DarkGray);
-            g.DrawString($"Frame {CurrentFrameNumber}", 
-                new Font("Arial", 32), Brushes.White, 
-                new PointF(width/2 - 100, height/2 - 20));
-        }
+        // 考虑同步偏移
+        var adjustedFrame = frameNumber + (int)(CurrentProject?.SyncOffsetMs ?? 0 / 1000 * SecondaryVideo.Fps);
+        adjustedFrame = Math.Clamp(adjustedFrame, 0, SecondaryVideo.TotalFrames - 1);
         
-        bitmap.UnlockBits(bitmapData);
-        return bitmap;
+        await _videoDecoderService.ReadFrameAsync(SecondaryVideo, adjustedFrame);
     }
 
-    private void GenerateMockData()
+    private void UpdateVideoInfo()
     {
-        // 生成模拟的运动数据，随帧号变化
-        var baseValue = Math.Sin(CurrentFrameNumber * 0.01) * 20;
-        Speed = 50 + baseValue + _random.NextDouble() * 10;
-        Angle = 10 + Math.Sin(CurrentFrameNumber * 0.02) * 15 + _random.NextDouble() * 5;
-        GForce = 1 + Math.Cos(CurrentFrameNumber * 0.015) * 0.8 + _random.NextDouble() * 0.3;
+        if (PrimaryVideo == null) return;
+        
+        TotalFrames = PrimaryVideo.TotalFrames;
+        TotalTime = PrimaryVideo.TotalDuration;
     }
 
-    private unsafe void CleanupResources()
+    private void ClearPlotData()
     {
-        Pause();
+        _speedSeries.Points.Clear();
+        _angleSeries.Points.Clear();
+        _balanceSeries.Points.Clear();
+        _postureSeries.Points.Clear();
+    }
+
+    private void UpdatePlotFromProject()
+    {
+        ClearPlotData();
         
-        if (_codecContext != null)
+        if (CurrentProject?.FrameMetrics == null) return;
+        
+        foreach (var metrics in CurrentProject.FrameMetrics)
         {
-            ffmpeg.avcodec_close(_codecContext);
-            ffmpeg.avcodec_free_context(&_codecContext);
-            _codecContext = null;
+            _speedSeries.Points.Add(new DataPoint(metrics.FrameNumber, metrics.SpeedKmh));
+            _angleSeries.Points.Add(new DataPoint(metrics.FrameNumber, metrics.EdgeAngle));
+            _balanceSeries.Points.Add(new DataPoint(metrics.FrameNumber, metrics.BalanceScore));
+            _postureSeries.Points.Add(new DataPoint(metrics.FrameNumber, metrics.PostureScore));
+        }
+    }
+
+    private void RefreshPlots()
+    {
+        _speedAnglePlotModel?.InvalidatePlot(true);
+        _posturePlotModel?.InvalidatePlot(true);
+    }
+
+    public void UpdateCharts(OxyPlot.Wpf.PlotView speedAnglePlot, OxyPlot.Wpf.PlotView posturePlot)
+    {
+        if (speedAnglePlot.Model != _speedAnglePlotModel)
+        {
+            speedAnglePlot.Model = _speedAnglePlotModel;
         }
         
-        if (_formatContext != null)
+        if (posturePlot.Model != _posturePlotModel)
         {
-            ffmpeg.avformat_close_input(&_formatContext);
-            _formatContext = null;
+            posturePlot.Model = _posturePlotModel;
         }
         
-        _videoStreamIndex = -1;
-        CurrentFrame?.Dispose();
-        CurrentFrame = null;
-        CurrentFrameNumber = 0;
-        TotalFrames = 0;
-        Progress = 0;
-        CurrentTime = TimeSpan.Zero;
-        TotalTime = TimeSpan.Zero;
+        _speedAnglePlotModel?.InvalidatePlot(false);
+        _posturePlotModel?.InvalidatePlot(false);
     }
 
     ~MainWindowViewModel()
     {
-        CleanupResources();
+        Pause();
+        _poseEstimationService.Shutdown();
+        
+        if (PrimaryVideo != null)
+        {
+            _videoDecoderService.UnloadVideo(PrimaryVideo);
+        }
+        
+        if (SecondaryVideo != null)
+        {
+            _videoDecoderService.UnloadVideo(SecondaryVideo);
+        }
     }
 }
