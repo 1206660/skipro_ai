@@ -35,12 +35,12 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         
-        // 手动创建服务实例，避免依赖注入问题
+        // 手动创建服务实例
         _videoPlaybackService = new SimpleVideoPlaybackService();
         _poseEstimationService = new SimplePoseEstimationService();
         
-        // 注入MediaElement到播放服务
-        _videoPlaybackService.SetMediaElements(PrimaryVideoPlayer, SecondaryVideoPlayer);
+        // 注入MediaElement到播放服务（两个视频同步播放）
+        _videoPlaybackService.SetMediaElements(AnalyzedVideoPlayer, OriginalVideoPlayer);
         
         // 初始化图表
         InitializePlots();
@@ -51,7 +51,7 @@ public partial class MainWindow : Window
 
     private void InitializePlots()
     {
-        _speedAnglePlotModel = new PlotModel { Title = "速度与角度" };
+        _speedAnglePlotModel = new PlotModel { Title = "速度与角度变化" };
         _speedAnglePlotModel.Axes.Add(new LinearAxis { Position = AxisPosition.Left, Title = "速度 (km/h)", Minimum = 0, Maximum = 100 });
         _speedAnglePlotModel.Axes.Add(new LinearAxis { Position = AxisPosition.Right, Title = "角度 (°)", Minimum = -30, Maximum = 30 });
         _speedAnglePlotModel.Axes.Add(new LinearAxis { Position = AxisPosition.Bottom, Title = "帧" });
@@ -59,7 +59,7 @@ public partial class MainWindow : Window
         _speedAnglePlotModel.Series.Add(_angleSeries);
         SpeedAnglePlot.Model = _speedAnglePlotModel;
 
-        _posturePlotModel = new PlotModel { Title = "姿态评分" };
+        _posturePlotModel = new PlotModel { Title = "姿态评分变化" };
         _posturePlotModel.Axes.Add(new LinearAxis { Position = AxisPosition.Left, Minimum = 0, Maximum = 100 });
         _posturePlotModel.Axes.Add(new LinearAxis { Position = AxisPosition.Bottom, Title = "帧" });
         _posturePlotModel.Series.Add(_balanceSeries);
@@ -86,39 +86,27 @@ public partial class MainWindow : Window
             case Key.O:
                 if (Keyboard.Modifiers == ModifierKeys.Control)
                 {
-                    OpenPrimaryButton_Click(sender, e);
+                    OpenVideoButton_Click(sender, e);
                     e.Handled = true;
                 }
                 break;
         }
     }
 
-    private async void OpenPrimaryButton_Click(object sender, RoutedEventArgs e)
+    private async void OpenVideoButton_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFileDialog
         {
             Filter = "视频文件|*.mp4;*.avi;*.mov;*.mkv|所有文件|*.*",
-            Title = "选择主视频文件"
+            Title = "选择滑雪视频文件"
         };
         
         if (dialog.ShowDialog() == true)
         {
+            // 同一个视频加载到两个播放器
             await _videoPlaybackService.LoadVideoAsync(dialog.FileName, isPrimary: true);
-            UpdateTimeDisplay();
-        }
-    }
-
-    private async void OpenSecondaryButton_Click(object sender, RoutedEventArgs e)
-    {
-        var dialog = new OpenFileDialog
-        {
-            Filter = "视频文件|*.mp4;*.avi;*.mov;*.mkv|所有文件|*.*",
-            Title = "选择副视频文件"
-        };
-        
-        if (dialog.ShowDialog() == true)
-        {
             await _videoPlaybackService.LoadVideoAsync(dialog.FileName, isPrimary: false);
+            UpdateTimeDisplay();
         }
     }
 
@@ -138,7 +126,7 @@ public partial class MainWindow : Window
     {
         _videoPlaybackService.Play();
         _isPlaying = true;
-        PlayPauseButton.Content = "⏸️ Pause";
+        PlayPauseButton.Content = "⏸️ 暂停";
         _ = UpdatePlaybackProgressLoop();
     }
 
@@ -146,7 +134,7 @@ public partial class MainWindow : Window
     {
         _videoPlaybackService.Pause();
         _isPlaying = false;
-        PlayPauseButton.Content = "▶️ Play";
+        PlayPauseButton.Content = "▶️ 播放";
         _playCts?.Cancel();
     }
 
@@ -180,12 +168,17 @@ public partial class MainWindow : Window
         _balanceSeries.Points.Clear();
         _postureSeries.Points.Clear();
         
+        AnalyzeButton.Content = "⏳ 分析中...";
+        AnalyzeButton.IsEnabled = false;
+        
         await foreach (var frameResult in _poseEstimationService.AnalyzeVideoAsync(videoInfo, progress, cts.Token))
         {
             var metrics = _poseEstimationService.CalculateMetrics(frameResult);
             AddMetricsToPlots(metrics);
         }
         
+        AnalyzeButton.Content = "🔍 开始分析";
+        AnalyzeButton.IsEnabled = true;
         MessageBox.Show("视频分析完成！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
@@ -205,7 +198,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private void PrimaryVideoPlayer_MediaOpened(object sender, RoutedEventArgs e)
+    private void AnalyzedVideoPlayer_MediaOpened(object sender, RoutedEventArgs e)
     {
         UpdateTimeDisplay();
     }
@@ -213,7 +206,7 @@ public partial class MainWindow : Window
     private void OnPlaybackStateChanged(object? sender, EventArgs e)
     {
         _isPlaying = _videoPlaybackService.IsPlaying;
-        PlayPauseButton.Content = _isPlaying ? "⏸️ Pause" : "▶️ Play";
+        PlayPauseButton.Content = _isPlaying ? "⏸️ 暂停" : "▶️ 播放";
     }
 
     private async Task UpdatePlaybackProgressLoop()
@@ -232,12 +225,6 @@ public partial class MainWindow : Window
     {
         var current = _videoPlaybackService.CurrentTime;
         var total = _videoPlaybackService.TotalDuration;
-        
-        // 修复Duration问题
-        if (PrimaryVideoPlayer.NaturalDuration.HasTimeSpan)
-        {
-            total = PrimaryVideoPlayer.NaturalDuration.TimeSpan;
-        }
         
         TimeText.Text = $"{current:hh\\:mm\\:ss} / {total:hh\\:mm\\:ss}";
         ProgressSlider.Value = total.TotalSeconds > 0 ? current.TotalSeconds / total.TotalSeconds * 100 : 0;
@@ -258,12 +245,36 @@ public partial class MainWindow : Window
         
         var metrics = _poseEstimationService.CalculateMetrics(frameResult);
         
-        // 更新UI
+        // 更新主界面数据
         SpeedText.Text = $"{metrics.SpeedKmh:F1} km/h";
         AngleText.Text = $"{metrics.EdgeAngle:F1}°";
         GForceText.Text = $"{metrics.GForce:F1} G";
         KneeAngleText.Text = $"{metrics.KneeAngle:F1}°";
         PostureScoreText.Text = $"{metrics.PostureScore:F0}/100";
+        
+        // 更新视频叠加层数据
+        OverlaySpeedText.Text = $"Speed: {metrics.SpeedKmh:F1} km/h";
+        OverlayAngleText.Text = $"Edge Angle: {metrics.EdgeAngle:F1}°";
+        OverlayGForceText.Text = $"G-Force: {metrics.GForce:F1} G";
+        OverlayPostureText.Text = $"Posture: {metrics.PostureScore:F0}/100";
+        OverlayFrameText.Text = $"Frame: {frameNumber}";
+        
+        // 根据速度更新状态
+        if (metrics.SpeedKmh > 60)
+        {
+            OverlayStatusText.Text = "Status: 高速滑行";
+            OverlayStatusText.Foreground = System.Windows.Media.Brushes.OrangeRed;
+        }
+        else if (metrics.SpeedKmh > 30)
+        {
+            OverlayStatusText.Text = "Status: 正常滑行";
+            OverlayStatusText.Foreground = System.Windows.Media.Brushes.LightGreen;
+        }
+        else
+        {
+            OverlayStatusText.Text = "Status: 低速/制动";
+            OverlayStatusText.Foreground = System.Windows.Media.Brushes.Yellow;
+        }
     }
 
     private void AddMetricsToPlots(SkiMetrics metrics)

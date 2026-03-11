@@ -54,6 +54,9 @@ public class SimpleVideoPlaybackService : IVideoPlaybackService
             mediaElement.LoadedBehavior = MediaState.Manual;
             mediaElement.UnloadedBehavior = MediaState.Manual;
             mediaElement.SpeedRatio = _speed;
+            mediaElement.Play();
+            mediaElement.Pause();
+            mediaElement.Position = TimeSpan.Zero;
         });
     }
 
