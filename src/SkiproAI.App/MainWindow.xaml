@@ -210,7 +210,7 @@
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="*" />
                                 </Grid.RowDefinitions>
-                                <TextBlock Text="Posture & Balance Score" FontSize="14" FontWeight="Bold" Foreground="White" Grid.Row="0" />
+                                <TextBlock Text="Posture &amp; Balance Score" FontSize="14" FontWeight="Bold" Foreground="White" Grid.Row="0" />
                                 <oxy:PlotView x:Name="PosturePlot" Grid.Row="1" Background="#2D2D2D" />
                             </Grid>
                         </Border>
