@@ -15,7 +15,15 @@ public class SimpleVideoPlaybackService : IVideoPlaybackService
     private double _speed = 1.0;
 
     public TimeSpan CurrentTime => _primaryMediaElement?.Position ?? TimeSpan.Zero;
-    public TimeSpan TotalDuration => _primaryMediaElement?.NaturalDuration.TimeSpan ?? TimeSpan.Zero;
+    public TimeSpan TotalDuration 
+    {
+        get 
+        {
+            if (_primaryMediaElement == null || !_primaryMediaElement.NaturalDuration.HasTimeSpan)
+                return TimeSpan.Zero;
+            return _primaryMediaElement.NaturalDuration.TimeSpan;
+        }
+    }
     public bool IsPlaying => _isPlaying;
 
     public event EventHandler? PlaybackStateChanged;
