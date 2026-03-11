@@ -24,8 +24,8 @@ public partial class MainWindow : Window
     
     private bool _isPlaying = false;
     private CancellationTokenSource? _playCts;
-    private PlotModel _speedAnglePlotModel;
-    private PlotModel _posturePlotModel;
+    private PlotModel? _speedAnglePlotModel;
+    private PlotModel? _posturePlotModel;
     private readonly LineSeries _speedSeries = new() { Title = "Speed (km/h)", Color = OxyColors.Green };
     private readonly LineSeries _angleSeries = new() { Title = "Edge Angle (°)", Color = OxyColors.Blue };
     private readonly LineSeries _balanceSeries = new() { Title = "Balance Score", Color = OxyColors.Teal };

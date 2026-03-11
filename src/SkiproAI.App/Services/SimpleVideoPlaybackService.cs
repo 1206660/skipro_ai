@@ -40,15 +40,12 @@ public class SimpleVideoPlaybackService : IVideoPlaybackService
         var mediaElement = isPrimary ? _primaryMediaElement : _secondaryMediaElement;
         if (mediaElement == null) return;
 
-        await Task.Run(() =>
+        await App.Current.Dispatcher.InvokeAsync(() =>
         {
-            App.Current.Dispatcher.Invoke(() =>
-            {
-                mediaElement.Source = new Uri(filePath);
-                mediaElement.LoadedBehavior = MediaState.Manual;
-                mediaElement.UnloadedBehavior = MediaState.Manual;
-                mediaElement.SpeedRatio = _speed;
-            });
+            mediaElement.Source = new Uri(filePath);
+            mediaElement.LoadedBehavior = MediaState.Manual;
+            mediaElement.UnloadedBehavior = MediaState.Manual;
+            mediaElement.SpeedRatio = _speed;
         });
     }
 
@@ -56,7 +53,7 @@ public class SimpleVideoPlaybackService : IVideoPlaybackService
     {
         if (_primaryMediaElement == null || _secondaryMediaElement == null) return;
         
-        App.Current.Dispatcher.Invoke(() =>
+        App.Current.Dispatcher.InvokeAsync(() =>
         {
             _primaryMediaElement.Play();
             _secondaryMediaElement.Play();
@@ -69,7 +66,7 @@ public class SimpleVideoPlaybackService : IVideoPlaybackService
     {
         if (_primaryMediaElement == null || _secondaryMediaElement == null) return;
         
-        App.Current.Dispatcher.Invoke(() =>
+        App.Current.Dispatcher.InvokeAsync(() =>
         {
             _primaryMediaElement.Pause();
             _secondaryMediaElement.Pause();
@@ -82,7 +79,7 @@ public class SimpleVideoPlaybackService : IVideoPlaybackService
     {
         if (_primaryMediaElement == null || _secondaryMediaElement == null) return;
         
-        App.Current.Dispatcher.Invoke(() =>
+        App.Current.Dispatcher.InvokeAsync(() =>
         {
             _primaryMediaElement.Position = time;
             _secondaryMediaElement.Position = time;
@@ -105,7 +102,7 @@ public class SimpleVideoPlaybackService : IVideoPlaybackService
         
         if (_primaryMediaElement == null || _secondaryMediaElement == null) return;
         
-        App.Current.Dispatcher.Invoke(() =>
+        App.Current.Dispatcher.InvokeAsync(() =>
         {
             _primaryMediaElement.SpeedRatio = _speed;
             _secondaryMediaElement.SpeedRatio = _speed;
