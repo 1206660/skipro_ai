@@ -1,9 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using OxyPlot;
 using OxyPlot.Axes;
 using OxyPlot.Series;
@@ -14,10 +17,9 @@ namespace SkiproAI.App;
 
 public partial class MainWindowViewModel : ObservableObject
 {
-    private readonly IVideoDecoderService _videoDecoderService;
+    private readonly IVideoPlaybackService _videoPlaybackService;
     private readonly IPoseEstimationService _poseEstimationService;
     private readonly IProjectService _projectService;
-    private readonly IOverlayRendererService _overlayRendererService;
 
     [ObservableProperty]
     private string _title = "Skipro AI - v1.0";
@@ -41,10 +43,10 @@ public partial class MainWindowViewModel : ObservableObject
     private int _totalFrames = 0;
     
     [ObservableProperty]
-    private VideoSource? _primaryVideo;
+    private VideoInfo? _primaryVideo;
     
     [ObservableProperty]
-    private VideoSource? _secondaryVideo;
+    private VideoInfo? _secondaryVideo;
     
     [ObservableProperty]
     private SkiMetrics? _currentMetrics;
@@ -66,117 +68,75 @@ public partial class MainWindowViewModel : ObservableObject
     private readonly LineSeries _postureSeries = new() { Title = "Posture Score", Color = OxyColors.Red };
 
     public MainWindowViewModel(
-        IVideoDecoderService videoDecoderService,
+        IVideoPlaybackService videoPlaybackService,
         IPoseEstimationService poseEstimationService,
-        IProjectService projectService,
-        IOverlayRendererService overlayRendererService)
+        IProjectService projectService)
     {
-        _videoDecoderService = videoDecoderService;
+        _videoPlaybackService = videoPlaybackService;
         _poseEstimationService = poseEstimationService;
         _projectService = projectService;
-        _overlayRendererService = overlayRendererService;
         
         // 初始化Pose服务
         _ = InitializePoseServiceAsync();
         
         // 初始化图表
         InitializePlots();
+        
+        // 订阅播放状态变更
+        _videoPlaybackService.PlaybackStateChanged += OnPlaybackStateChanged;
     }
 
-    private async Task InitializePoseServiceAsync()
+    public PlotModel SpeedAnglePlotModel => _speedAnglePlotModel ??= CreateSpeedAnglePlot();
+    public PlotModel PosturePlotModel => _posturePlotModel ??= CreatePosturePlot();
+
+    [RelayCommand]
+    private async Task OpenPrimaryVideo()
     {
-        try
+        var dialog = new Microsoft.Win32.OpenFileDialog
         {
-            await _poseEstimationService.InitializeAsync();
-        }
-        catch (Exception ex)
+            Filter = "视频文件|*.mp4;*.avi;*.mov;*.mkv|所有文件|*.*",
+            Title = "选择主视频文件"
+        };
+        
+        if (dialog.ShowDialog() == true)
         {
-            System.Diagnostics.Debug.WriteLine($"Pose service initialization failed: {ex.Message}");
+            await _videoPlaybackService.LoadVideoAsync(dialog.FileName, isPrimary: true);
+            PrimaryVideo = new VideoInfo
+            {
+                FilePath = dialog.FileName,
+                DisplayName = Path.GetFileName(dialog.FileName),
+                TotalDuration = _videoPlaybackService.TotalDuration
+            };
+            TotalTime = _videoPlaybackService.TotalDuration;
+            TotalFrames = (int)(TotalTime.TotalSeconds * 30);
         }
     }
 
-    private void InitializePlots()
+    [RelayCommand]
+    private async Task OpenSecondaryVideo()
     {
-        // 速度和角度图表
-        _speedAnglePlotModel = new PlotModel { Background = OxyColors.Transparent, TextColor = OxyColors.White };
-        _speedAnglePlotModel.Axes.Add(new LinearAxis 
-        { 
-            Position = AxisPosition.Bottom, 
-            Title = "Frame",
-            TextColor = OxyColors.LightGray,
-            TitleColor = OxyColors.LightGray
-        });
-        _speedAnglePlotModel.Axes.Add(new LinearAxis 
-        { 
-            Position = AxisPosition.Left, 
-            Title = "Speed (km/h)",
-            TextColor = OxyColors.LightGray,
-            TitleColor = OxyColors.LightGray,
-            Key = "SpeedAxis"
-        });
-        _speedAnglePlotModel.Axes.Add(new LinearAxis 
-        { 
-            Position = AxisPosition.Right, 
-            Title = "Angle (°)",
-            TextColor = OxyColors.LightGray,
-            TitleColor = OxyColors.LightGray,
-            Key = "AngleAxis"
-        });
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Filter = "视频文件|*.mp4;*.avi;*.mov;*.mkv|所有文件|*.*",
+            Title = "选择副视频文件"
+        };
         
-        _speedSeries.YAxisKey = "SpeedAxis";
-        _angleSeries.YAxisKey = "AngleAxis";
-        _speedAnglePlotModel.Series.Add(_speedSeries);
-        _speedAnglePlotModel.Series.Add(_angleSeries);
-        
-        // 姿态得分图表
-        _posturePlotModel = new PlotModel { Background = OxyColors.Transparent, TextColor = OxyColors.White };
-        _posturePlotModel.Axes.Add(new LinearAxis 
-        { 
-            Position = AxisPosition.Bottom, 
-            Title = "Frame",
-            TextColor = OxyColors.LightGray,
-            TitleColor = OxyColors.LightGray
-        });
-        _posturePlotModel.Axes.Add(new LinearAxis 
-        { 
-            Position = AxisPosition.Left, 
-            Title = "Score",
-            Minimum = 0,
-            Maximum = 100,
-            TextColor = OxyColors.LightGray,
-            TitleColor = OxyColors.LightGray
-        });
-        
-        _posturePlotModel.Series.Add(_balanceSeries);
-        _posturePlotModel.Series.Add(_postureSeries);
+        if (dialog.ShowDialog() == true)
+        {
+            await _videoPlaybackService.LoadVideoAsync(dialog.FileName, isPrimary: false);
+            SecondaryVideo = new VideoInfo
+            {
+                FilePath = dialog.FileName,
+                DisplayName = Path.GetFileName(dialog.FileName),
+                TotalDuration = _videoPlaybackService.TotalDuration
+            };
+        }
     }
 
-    public async void LoadPrimaryVideo(string filePath)
+    [RelayCommand]
+    private void PlayPause()
     {
-        PrimaryVideo = await _videoDecoderService.LoadVideoAsync(filePath, Path.GetFileName(filePath));
-        UpdateVideoInfo();
-        
-        // 创建新项目
-        CurrentProject = _projectService.CreateProject(
-            Path.GetFileNameWithoutExtension(filePath),
-            "Ski analysis project",
-            filePath);
-        
-        // 读取第一帧
-        await ReadFrame(0);
-    }
-
-    public async void LoadSecondaryVideo(string filePath)
-    {
-        SecondaryVideo = await _videoDecoderService.LoadVideoAsync(filePath, Path.GetFileName(filePath));
-        
-        // 读取第一帧
-        await ReadSecondaryFrame(0);
-    }
-
-    public void TogglePlayPause()
-    {
-        if (IsPlaying)
+        if (_videoPlaybackService.IsPlaying)
         {
             Pause();
         }
@@ -186,283 +146,166 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    public void Play()
+    [RelayCommand]
+    private void Play()
     {
         if (PrimaryVideo == null) return;
         
+        _videoPlaybackService.Play();
         IsPlaying = true;
-        _playCts = new CancellationTokenSource();
-        
-        Task.Run(async () =>
-        {
-            while (!_playCts.Token.IsCancellationRequested && IsPlaying)
-            {
-                if (!IsSeeking)
-                {
-                    Application.Current.Dispatcher.Invoke(() =>
-                    {
-                        NextFrame();
-                    });
-                }
-                await Task.Delay((int)(1000 / PrimaryVideo.Fps));
-            }
-        }, _playCts.Token);
+        _ = UpdatePlaybackProgressLoop();
     }
 
-    public void Pause()
+    [RelayCommand]
+    private void Pause()
     {
+        _videoPlaybackService.Pause();
         IsPlaying = false;
         _playCts?.Cancel();
     }
 
-    public async void PreviousFrame()
+    [RelayCommand]
+    private void NextFrame()
     {
-        if (CurrentFrameNumber > 0)
-        {
-            await ReadFrame(CurrentFrameNumber - 1);
-        }
+        _videoPlaybackService.NextFrame();
+        UpdateCurrentFrameData();
     }
 
-    public async void NextFrame()
+    [RelayCommand]
+    private void PreviousFrame()
     {
-        if (PrimaryVideo != null && CurrentFrameNumber < PrimaryVideo.TotalFrames - 1)
-        {
-            await ReadFrame(CurrentFrameNumber + 1);
-        }
-        else
-        {
-            Pause();
-        }
+        _videoPlaybackService.PreviousFrame();
+        UpdateCurrentFrameData();
     }
 
-    public async void SeekToPosition(double position)
+    [RelayCommand]
+    private void Seek(double value)
+    {
+        if (!IsSeeking || TotalTime == TimeSpan.Zero) return;
+        
+        var time = TimeSpan.FromSeconds(value * TotalTime.TotalSeconds);
+        _videoPlaybackService.SeekTo(time);
+        CurrentTime = time;
+        CurrentFrameNumber = (int)(time.TotalSeconds * 30);
+        UpdateCurrentFrameData();
+    }
+
+    [RelayCommand]
+    private void SpeedUp()
+    {
+        var currentSpeed = 1.0;
+        _videoPlaybackService.SetSpeed(currentSpeed * 1.5);
+    }
+
+    [RelayCommand]
+    private void SlowDown()
+    {
+        var currentSpeed = 1.0;
+        _videoPlaybackService.SetSpeed(currentSpeed * 0.5);
+    }
+
+    [RelayCommand]
+    private void NormalSpeed()
+    {
+        _videoPlaybackService.SetSpeed(1.0);
+    }
+
+    [RelayCommand]
+    private async Task AnalyzeVideo()
     {
         if (PrimaryVideo == null) return;
         
-        var frameNumber = (int)(position / 100 * PrimaryVideo.TotalFrames);
-        await ReadFrame(frameNumber);
+        var progress = new Progress<double>(p => Progress = p);
+        var cts = new CancellationTokenSource();
+        
+        await foreach (var frameResult in _poseEstimationService.AnalyzeVideoAsync(PrimaryVideo, progress, cts.Token))
+        {
+            var metrics = _poseEstimationService.CalculateMetrics(frameResult);
+            AddMetricsToPlots(metrics);
+        }
+        
+        Progress = 100;
+        MessageBox.Show("视频分析完成！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
-    public async Task RunPoseAnalysisAsync()
+    private async Task InitializePoseServiceAsync()
     {
-        if (PrimaryVideo == null || CurrentProject == null)
-            throw new InvalidOperationException("Please load a video first");
+        await _poseEstimationService.InitializeAsync();
+    }
+
+    private void InitializePlots()
+    {
+        _speedAnglePlotModel = new PlotModel { Title = "速度与角度" };
+        _speedAnglePlotModel.Axes.Add(new LinearAxis { Position = AxisPosition.Left, Title = "速度 (km/h)", Minimum = 0, Maximum = 100 });
+        _speedAnglePlotModel.Axes.Add(new LinearAxis { Position = AxisPosition.Right, Title = "角度 (°)", Minimum = -30, Maximum = 30 });
+        _speedAnglePlotModel.Axes.Add(new LinearAxis { Position = AxisPosition.Bottom, Title = "帧" });
+        _speedAnglePlotModel.Series.Add(_speedSeries);
+        _speedAnglePlotModel.Series.Add(_angleSeries);
+
+        _posturePlotModel = new PlotModel { Title = "姿态评分" };
+        _posturePlotModel.Axes.Add(new LinearAxis { Position = AxisPosition.Left, Minimum = 0, Maximum = 100 });
+        _posturePlotModel.Axes.Add(new LinearAxis { Position = AxisPosition.Bottom, Title = "帧" });
+        _posturePlotModel.Series.Add(_balanceSeries);
+        _posturePlotModel.Series.Add(_postureSeries);
+    }
+
+    private PlotModel CreateSpeedAnglePlot()
+    {
+        InitializePlots();
+        return _speedAnglePlotModel!;
+    }
+
+    private PlotModel CreatePosturePlot()
+    {
+        InitializePlots();
+        return _posturePlotModel!;
+    }
+
+    private async Task UpdatePlaybackProgressLoop()
+    {
+        _playCts = new CancellationTokenSource();
         
-        // 清空现有数据
-        CurrentProject.PoseResults.Clear();
-        CurrentProject.FrameMetrics.Clear();
-        ClearPlotData();
-        
-        var progress = new Progress<double>(p =>
+        while (!_playCts.IsCancellationRequested && _videoPlaybackService.IsPlaying)
         {
-            Title = $"Skipro AI - Analyzing... {p:F0}%";
-        });
-        
-        await foreach (var poseResult in _poseEstimationService.AnalyzeVideoAsync(
-            PrimaryVideo, progress, CancellationToken.None))
-        {
-            CurrentProject.PoseResults.Add(poseResult);
-            var metrics = _poseEstimationService.CalculateMetrics(poseResult);
-            CurrentProject.FrameMetrics.Add(metrics);
+            CurrentTime = _videoPlaybackService.CurrentTime;
+            Progress = TotalTime.TotalSeconds > 0 ? CurrentTime.TotalSeconds / TotalTime.TotalSeconds * 100 : 0;
+            CurrentFrameNumber = (int)(CurrentTime.TotalSeconds * 30);
             
-            // 更新图表数据
-            _speedSeries.Points.Add(new DataPoint(poseResult.FrameNumber, metrics.SpeedKmh));
-            _angleSeries.Points.Add(new DataPoint(poseResult.FrameNumber, metrics.EdgeAngle));
-            _balanceSeries.Points.Add(new DataPoint(poseResult.FrameNumber, metrics.BalanceScore));
-            _postureSeries.Points.Add(new DataPoint(poseResult.FrameNumber, metrics.PostureScore));
-        }
-        
-        Title = "Skipro AI - v1.0";
-        
-        // 更新当前帧数据
-        if (CurrentFrameNumber < CurrentProject.FrameMetrics.Count)
-        {
-            CurrentMetrics = CurrentProject.FrameMetrics[CurrentFrameNumber];
-            CurrentPoseResult = CurrentProject.PoseResults[CurrentFrameNumber];
-        }
-        
-        RefreshPlots();
-    }
-
-    public async Task ExportVideoAsync(string outputPath, IProgress<double> progress)
-    {
-        if (CurrentProject == null)
-            throw new InvalidOperationException("No project to export");
-        
-        await _projectService.ExportVideoAsync(CurrentProject, outputPath, true, CancellationToken.None, progress);
-    }
-
-    public async Task ExportCsvAsync(string outputPath)
-    {
-        if (CurrentProject == null)
-            throw new InvalidOperationException("No project to export");
-        
-        await _projectService.ExportCsvDataAsync(CurrentProject, outputPath);
-    }
-
-    public async Task ExportReportAsync(string outputPath, string format)
-    {
-        if (CurrentProject == null)
-            throw new InvalidOperationException("No project to export");
-        
-        await _projectService.ExportReportAsync(CurrentProject, outputPath, format);
-    }
-
-    public async Task SaveProjectAsync(string filePath)
-    {
-        if (CurrentProject == null)
-            throw new InvalidOperationException("No project to save");
-        
-        await _projectService.SaveProjectAsync(CurrentProject, filePath);
-    }
-
-    public async Task LoadProjectAsync(string filePath)
-    {
-        CurrentProject = await _projectService.LoadProjectAsync(filePath);
-        
-        // 加载视频
-        if (!string.IsNullOrEmpty(CurrentProject.PrimaryVideoPath) && File.Exists(CurrentProject.PrimaryVideoPath))
-        {
-            await LoadVideoAsync(CurrentProject.PrimaryVideoPath, true);
-        }
-        
-        if (!string.IsNullOrEmpty(CurrentProject.SecondaryVideoPath) && File.Exists(CurrentProject.SecondaryVideoPath))
-        {
-            await LoadVideoAsync(CurrentProject.SecondaryVideoPath, false);
-        }
-        
-        // 更新图表
-        UpdatePlotFromProject();
-        RefreshPlots();
-    }
-
-    private async Task LoadVideoAsync(string filePath, bool isPrimary)
-    {
-        var video = await _videoDecoderService.LoadVideoAsync(filePath, Path.GetFileName(filePath));
-        
-        if (isPrimary)
-        {
-            PrimaryVideo = video;
-            UpdateVideoInfo();
-            await ReadFrame(0);
-        }
-        else
-        {
-            SecondaryVideo = video;
-            await ReadSecondaryFrame(0);
-        }
-    }
-
-    private async Task ReadFrame(int frameNumber)
-    {
-        if (PrimaryVideo == null) return;
-        
-        var frame = await _videoDecoderService.ReadFrameAsync(PrimaryVideo, frameNumber);
-        if (frame != null)
-        {
-            CurrentFrameNumber = frameNumber;
-            CurrentTime = TimeSpan.FromSeconds((double)frameNumber / PrimaryVideo.Fps);
-            Progress = (double)frameNumber / PrimaryVideo.TotalFrames * 100;
+            UpdateCurrentFrameData();
             
-            // 获取当前帧的分析结果
-            if (CurrentProject?.PoseResults != null && frameNumber < CurrentProject.PoseResults.Count)
-            {
-                CurrentPoseResult = CurrentProject.PoseResults[frameNumber];
-                CurrentMetrics = CurrentProject.FrameMetrics[frameNumber];
-            }
-        }
-        
-        // 同步副视频
-        if (SecondaryVideo != null)
-        {
-            await ReadSecondaryFrame(frameNumber);
+            await Task.Delay(33, _playCts.Token);
         }
     }
 
-    private async Task ReadSecondaryFrame(int frameNumber)
-    {
-        if (SecondaryVideo == null) return;
-        
-        // 简化版：直接同步帧号，先不做偏移计算，保证基本可用
-        var adjustedFrame = Math.Clamp(frameNumber, 0, SecondaryVideo.TotalFrames - 1);
-        await _videoDecoderService.ReadFrameAsync(SecondaryVideo, adjustedFrame);
-    }
-
-    private void UpdateVideoInfo()
+    private void UpdateCurrentFrameData()
     {
         if (PrimaryVideo == null) return;
         
-        // 双视频时取较短的那个的总长度
-        if (SecondaryVideo != null)
+        // 生成模拟数据
+        var frameResult = new FramePoseResult
         {
-            TotalFrames = Math.Min(PrimaryVideo.TotalFrames, SecondaryVideo.TotalFrames);
-            TotalTime = TimeSpan.FromTicks(Math.Min(PrimaryVideo.TotalDuration.Ticks, SecondaryVideo.TotalDuration.Ticks));
-        }
-        else
-        {
-            TotalFrames = PrimaryVideo.TotalFrames;
-            TotalTime = PrimaryVideo.TotalDuration;
-        }
-    }
-
-    private void ClearPlotData()
-    {
-        _speedSeries.Points.Clear();
-        _angleSeries.Points.Clear();
-        _balanceSeries.Points.Clear();
-        _postureSeries.Points.Clear();
-    }
-
-    private void UpdatePlotFromProject()
-    {
-        ClearPlotData();
+            FrameNumber = CurrentFrameNumber,
+            Timestamp = CurrentTime,
+            Landmarks = new List<PoseLandmark>()
+        };
         
-        if (CurrentProject?.FrameMetrics == null) return;
-        
-        foreach (var metrics in CurrentProject.FrameMetrics)
-        {
-            _speedSeries.Points.Add(new DataPoint(metrics.FrameNumber, metrics.SpeedKmh));
-            _angleSeries.Points.Add(new DataPoint(metrics.FrameNumber, metrics.EdgeAngle));
-            _balanceSeries.Points.Add(new DataPoint(metrics.FrameNumber, metrics.BalanceScore));
-            _postureSeries.Points.Add(new DataPoint(metrics.FrameNumber, metrics.PostureScore));
-        }
+        CurrentMetrics = _poseEstimationService.CalculateMetrics(frameResult);
+        CurrentPoseResult = frameResult;
     }
 
-    private void RefreshPlots()
+    private void AddMetricsToPlots(SkiMetrics metrics)
     {
+        _speedSeries.Points.Add(new DataPoint(metrics.FrameNumber, metrics.SpeedKmh));
+        _angleSeries.Points.Add(new DataPoint(metrics.FrameNumber, metrics.EdgeAngle));
+        _balanceSeries.Points.Add(new DataPoint(metrics.FrameNumber, metrics.BalanceScore));
+        _postureSeries.Points.Add(new DataPoint(metrics.FrameNumber, metrics.PostureScore));
+        
         _speedAnglePlotModel?.InvalidatePlot(true);
         _posturePlotModel?.InvalidatePlot(true);
     }
 
-    public void UpdateCharts(OxyPlot.Wpf.PlotView speedAnglePlot, OxyPlot.Wpf.PlotView posturePlot)
+    private void OnPlaybackStateChanged(object? sender, EventArgs e)
     {
-        if (speedAnglePlot.Model != _speedAnglePlotModel)
-        {
-            speedAnglePlot.Model = _speedAnglePlotModel;
-        }
-        
-        if (posturePlot.Model != _posturePlotModel)
-        {
-            posturePlot.Model = _posturePlotModel;
-        }
-        
-        _speedAnglePlotModel?.InvalidatePlot(false);
-        _posturePlotModel?.InvalidatePlot(false);
-    }
-
-    ~MainWindowViewModel()
-    {
-        Pause();
-        _poseEstimationService.Shutdown();
-        
-        if (PrimaryVideo != null)
-        {
-            _videoDecoderService.UnloadVideo(PrimaryVideo);
-        }
-        
-        if (SecondaryVideo != null)
-        {
-            _videoDecoderService.UnloadVideo(SecondaryVideo);
-        }
+        IsPlaying = _videoPlaybackService.IsPlaying;
     }
 }

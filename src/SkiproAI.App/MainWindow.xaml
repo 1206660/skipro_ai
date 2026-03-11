@@ -36,7 +36,7 @@
                     <!-- 主视频 -->
                     <Border Grid.Column="0" Margin="5" BorderBrush="#333" BorderThickness="1">
                         <Grid>
-                            <Image x:Name="PrimaryVideoImage" Stretch="Uniform" />
+                            <MediaElement x:Name="PrimaryVideoPlayer" Stretch="Uniform" LoadedBehavior="Manual" UnloadedBehavior="Manual" MediaOpened="PrimaryVideoPlayer_MediaOpened" />
                             <Border Background="#80000000" Padding="5" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="5">
                                 <TextBlock Text="Primary" Foreground="White" FontSize="12" FontWeight="Bold" />
                             </Border>
@@ -49,7 +49,7 @@
                     <!-- 副视频 -->
                     <Border Grid.Column="2" Margin="5" BorderBrush="#333" BorderThickness="1">
                         <Grid>
-                            <Image x:Name="SecondaryVideoImage" Stretch="Uniform" />
+                            <MediaElement x:Name="SecondaryVideoPlayer" Stretch="Uniform" LoadedBehavior="Manual" UnloadedBehavior="Manual" />
                             <Border Background="#80000000" Padding="5" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="5">
                                 <TextBlock Text="Secondary" Foreground="White" FontSize="12" FontWeight="Bold" />
                             </Border>
@@ -68,34 +68,31 @@
 
                         <!-- 控制按钮 -->
                         <StackPanel Grid.Column="0" Orientation="Horizontal" Margin="0 0 10 0">
-                            <Button x:Name="OpenPrimaryButton" Content="📂 Primary" Click="OpenPrimaryButton_Click" Margin="0 0 5 0" Padding="8 4" />
-                            <Button x:Name="OpenSecondaryButton" Content="📂 Secondary" Click="OpenSecondaryButton_Click" Margin="0 0 5 0" Padding="8 4" />
-                            <Button x:Name="PlayPauseButton" Content="▶️ Play" Click="PlayPauseButton_Click" Margin="0 0 5 0" Padding="8 4" />
-                            <Button x:Name="PrevFrameButton" Content="◀️ Prev" Click="PrevFrameButton_Click" Margin="0 0 5 0" Padding="8 4" />
-                            <Button x:Name="NextFrameButton" Content="Next ▶️" Click="NextFrameButton_Click" Margin="0 0 5 0" Padding="8 4" />
-                            <Button x:Name="AnalyzeButton" Content="🔍 Analyze" Click="AnalyzeButton_Click" Margin="0 0 5 0" Padding="8 4" />
-                            <Button x:Name="ExportButton" Content="💾 Export" Click="ExportButton_Click" Padding="8 4" />
+                            <Button Content="📂 Primary" Command="{Binding OpenPrimaryVideoCommand}" Margin="0 0 5 0" Padding="8 4" />
+                            <Button Content="📂 Secondary" Command="{Binding OpenSecondaryVideoCommand}" Margin="0 0 5 0" Padding="8 4" />
+                            <Button Content="{Binding IsPlaying ? '⏸️ Pause' : '▶️ Play'}" Command="{Binding PlayPauseCommand}" Margin="0 0 5 0" Padding="8 4" />
+                            <Button Content="◀️ Prev" Command="{Binding PreviousFrameCommand}" Margin="0 0 5 0" Padding="8 4" />
+                            <Button Content="Next ▶️" Command="{Binding NextFrameCommand}" Margin="0 0 5 0" Padding="8 4" />
+                            <Button Content="🔍 Analyze" Command="{Binding AnalyzeVideoCommand}" Margin="0 0 5 0" Padding="8 4" />
+                            <Button Content="💾 Export" Command="{Binding ExportReportCommand}" Padding="8 4" />
                         </StackPanel>
 
                         <!-- 进度条 -->
                         <Slider x:Name="ProgressSlider" Grid.Column="1" 
-                                Minimum="0" Maximum="100" Value="0"
+                                Minimum="0" Maximum="1" Value="{Binding Progress}"
                                 Thumb.DragStarted="ProgressSlider_DragStarted"
                                 Thumb.DragCompleted="ProgressSlider_DragCompleted"
                                 Margin="0 0 10 0" />
 
                         <!-- 时间显示 -->
                         <StackPanel Grid.Column="2" Orientation="Horizontal">
-                            <TextBlock x:Name="TimeText" 
-                                       Text="00:00:00 / 00:00:00"
+                            <TextBlock Text="{Binding CurrentTime, StringFormat={}{0:hh\\:mm\\:ss}} / {Binding TotalTime, StringFormat={}{0:hh\\:mm\\:ss}}"
                                        Foreground="White" VerticalAlignment="Center"
                                        FontFamily="Consolas" Margin="0 0 10 0" />
-                            <CheckBox x:Name="ShowPoseCheckBox" Content="Show Pose" Foreground="White" 
-                                      IsChecked="True" Checked="OverlayOptions_Changed" Unchecked="OverlayOptions_Changed" 
-                                      Margin="0 0 10 0" VerticalAlignment="Center" />
-                            <CheckBox x:Name="ShowMetricsCheckBox" Content="Show Metrics" Foreground="White" 
-                                      IsChecked="True" Checked="OverlayOptions_Changed" Unchecked="OverlayOptions_Changed" 
-                                      VerticalAlignment="Center" />
+                            <CheckBox Content="Show Pose" Foreground="White" 
+                                      IsChecked="True" Margin="0 0 10 0" VerticalAlignment="Center" />
+                            <CheckBox Content="Show Metrics" Foreground="White" 
+                                      IsChecked="True" VerticalAlignment="Center" />
                         </StackPanel>
                     </Grid>
                 </Border>
@@ -198,7 +195,7 @@
                                     <RowDefinition Height="*" />
                                 </Grid.RowDefinitions>
                                 <TextBlock Text="Speed &amp; Edge Angle" FontSize="14" FontWeight="Bold" Foreground="White" Grid.Row="0" />
-                                <oxy:PlotView x:Name="SpeedAnglePlot" Grid.Row="1" Background="#2D2D2D" />
+                                <oxy:PlotView Model="{Binding SpeedAnglePlotModel}" Grid.Row="1" Background="#2D2D2D" />
                             </Grid>
                         </Border>
 
