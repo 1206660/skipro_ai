@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <RootNamespace>SkiproAI.ChildProcess</RootNamespace>
+    <Version>1.0.0</Version>
+    <AssemblyName>SkiproAI.ChildProcess</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\SkiproAI.Core\SkiproAI.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="8.0.1" />
+    <PackageReference Include="StreamJsonRpc" Version="1.154.37" />
+  </ItemGroup>
+  <ItemGroup>
+    <Folder Include="Ipc\" />
+    <Folder Include="Services\" />
+  </ItemGroup>
+</Project>

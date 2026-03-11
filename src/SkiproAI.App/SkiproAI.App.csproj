@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>SkiproAI</AssemblyName>
+    <RootNamespace>SkiproAI.App</RootNamespace>
+    <Version>1.0.0</Version>
+    <ApplicationIcon>Assets/Icons/app.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\SkiproAI.Core\SkiproAI.Core.csproj" />
+    <ProjectReference Include="..\SkiproAI.Infrastructure\SkiproAI.Infrastructure.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Folder Include="Assets\Icons\" />
+    <Folder Include="Assets\Images\" />
+    <Folder Include="Assets\Styles\" />
+    <Folder Include="Views\" />
+    <Folder Include="ViewModels\" />
+    <Folder Include="Commands\" />
+    <Folder Include="Converters\" />
+    <Folder Include="Behaviors\" />
+  </ItemGroup>
+</Project>
