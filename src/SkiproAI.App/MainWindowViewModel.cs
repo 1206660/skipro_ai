@@ -383,10 +383,8 @@ public partial class MainWindowViewModel : ObservableObject
     {
         if (SecondaryVideo == null) return;
         
-        // 考虑同步偏移
-        var adjustedFrame = frameNumber + (int)(CurrentProject?.SyncOffsetMs ?? 0 / 1000 * SecondaryVideo.Fps);
-        adjustedFrame = Math.Clamp(adjustedFrame, 0, SecondaryVideo.TotalFrames - 1);
-        
+        // 简化版：直接同步帧号，先不做偏移计算，保证基本可用
+        var adjustedFrame = Math.Clamp(frameNumber, 0, SecondaryVideo.TotalFrames - 1);
         await _videoDecoderService.ReadFrameAsync(SecondaryVideo, adjustedFrame);
     }
 
@@ -394,8 +392,17 @@ public partial class MainWindowViewModel : ObservableObject
     {
         if (PrimaryVideo == null) return;
         
-        TotalFrames = PrimaryVideo.TotalFrames;
-        TotalTime = PrimaryVideo.TotalDuration;
+        // 双视频时取较短的那个的总长度
+        if (SecondaryVideo != null)
+        {
+            TotalFrames = Math.Min(PrimaryVideo.TotalFrames, SecondaryVideo.TotalFrames);
+            TotalTime = TimeSpan.FromTicks(Math.Min(PrimaryVideo.TotalDuration.Ticks, SecondaryVideo.TotalDuration.Ticks));
+        }
+        else
+        {
+            TotalFrames = PrimaryVideo.TotalFrames;
+            TotalTime = PrimaryVideo.TotalDuration;
+        }
     }
 
     private void ClearPlotData()
