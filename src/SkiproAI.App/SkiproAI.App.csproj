@@ -4,6 +4,7 @@
     <TargetFramework>net8.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
     <UseWPF>true</UseWPF>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>SkiproAI</AssemblyName>
     <RootNamespace>SkiproAI.App</RootNamespace>
     <Version>0.1.0-mvp</Version>
