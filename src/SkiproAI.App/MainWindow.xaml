@@ -51,6 +51,16 @@
                     <Border Background="#80000000" Padding="8" CornerRadius="4" Canvas.Right="10" Canvas.Bottom="10">
                         <TextBlock x:Name="OverlayPostureText" Text="Posture: 0/100" Foreground="#F44336" FontSize="16" FontWeight="Bold" />
                     </Border>
+                    
+                    <!-- 底部中间：双板专项数据 -->
+                    <Border Background="#80000000" Padding="8" CornerRadius="4" Canvas.Left="50%" Canvas.Bottom="10">
+                        <StackPanel>
+                            <TextBlock x:Name="OverlayLeftBoardText" Text="Left Board: 0.0°" Foreground="#00BCD4" FontSize="14" FontWeight="Bold" />
+                            <TextBlock x:Name="OverlayRightBoardText" Text="Right Board: 0.0°" Foreground="#00BCD4" FontSize="14" FontWeight="Bold" Margin="0 2 0 0" />
+                            <TextBlock x:Name="OverlayParallelismText" Text="Parallelism: 0/100" Foreground="#CDDC39" FontSize="14" FontWeight="Bold" Margin="0 2 0 0" />
+                            <TextBlock x:Name="OverlaySnowboardScoreText" Text="Snowboard: 0/100" Foreground="#FF5722" FontSize="14" FontWeight="Bold" Margin="0 2 0 0" />
+                        </StackPanel>
+                    </Border>
                 </Canvas>
                 
                 <!-- 视频标签 -->
@@ -147,7 +157,7 @@
                             </Border>
 
                             <!-- 姿态评分 -->
-                            <Border Background="#2D2D2D" CornerRadius="4" Padding="12" Margin="0">
+                            <Border Background="#2D2D2D" CornerRadius="4" Padding="12" Margin="0 0 0 10">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
@@ -158,6 +168,114 @@
                                         <TextBlock x:Name="PostureScoreText" Text="0/100" Foreground="#F44336" FontSize="24" FontWeight="Bold" />
                                     </StackPanel>
                                     <TextBlock Text="💯" FontSize="32" Grid.Column="1" VerticalAlignment="Center" />
+                                </Grid>
+                            </Border>
+
+                            <!-- 双板专项指标分隔 -->
+                            <TextBlock Text="🏂 双板专项" FontSize="16" FontWeight="Bold" Foreground="#FF9800" Margin="0 15 0 10" />
+
+                            <!-- 左板角度 -->
+                            <Border Background="#2D2D2D" CornerRadius="4" Padding="12" Margin="0 0 0 10">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="左板角度 (Left Board)" Foreground="#999" FontSize="12" />
+                                        <TextBlock x:Name="LeftBoardAngleText" Text="0.0°" Foreground="#00BCD4" FontSize="20" FontWeight="Bold" />
+                                    </StackPanel>
+                                    <TextBlock Text="⬅️" FontSize="28" Grid.Column="1" VerticalAlignment="Center" />
+                                </Grid>
+                            </Border>
+
+                            <!-- 右板角度 -->
+                            <Border Background="#2D2D2D" CornerRadius="4" Padding="12" Margin="0 0 0 10">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="右板角度 (Right Board)" Foreground="#999" FontSize="12" />
+                                        <TextBlock x:Name="RightBoardAngleText" Text="0.0°" Foreground="#00BCD4" FontSize="20" FontWeight="Bold" />
+                                    </StackPanel>
+                                    <TextBlock Text="➡️" FontSize="28" Grid.Column="1" VerticalAlignment="Center" />
+                                </Grid>
+                            </Border>
+
+                            <!-- 板间距 -->
+                            <Border Background="#2D2D2D" CornerRadius="4" Padding="12" Margin="0 0 0 10">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="板间距 (Board Distance)" Foreground="#999" FontSize="12" />
+                                        <TextBlock x:Name="BoardDistanceText" Text="0.0 cm" Foreground="#8BC34A" FontSize="20" FontWeight="Bold" />
+                                    </StackPanel>
+                                    <TextBlock Text="📏" FontSize="28" Grid.Column="1" VerticalAlignment="Center" />
+                                </Grid>
+                            </Border>
+
+                            <!-- 平行度 -->
+                            <Border Background="#2D2D2D" CornerRadius="4" Padding="12" Margin="0 0 0 10">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="平行度 (Parallelism)" Foreground="#999" FontSize="12" />
+                                        <TextBlock x:Name="ParallelismText" Text="0/100" Foreground="#CDDC39" FontSize="20" FontWeight="Bold" />
+                                    </StackPanel>
+                                    <TextBlock Text="🔀" FontSize="28" Grid.Column="1" VerticalAlignment="Center" />
+                                </Grid>
+                            </Border>
+
+                            <!-- 同步度 -->
+                            <Border Background="#2D2D2D" CornerRadius="4" Padding="12" Margin="0 0 0 10">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="同步度 (Synchronization)" Foreground="#999" FontSize="12" />
+                                        <TextBlock x:Name="SynchronizationText" Text="0/100" Foreground="#FFEB3B" FontSize="20" FontWeight="Bold" />
+                                    </StackPanel>
+                                    <TextBlock Text="🔗" FontSize="28" Grid.Column="1" VerticalAlignment="Center" />
+                                </Grid>
+                            </Border>
+
+                            <!-- 转弯阶段 -->
+                            <Border Background="#2D2D2D" CornerRadius="4" Padding="12" Margin="0 0 0 10">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="转弯阶段 (Turn Phase)" Foreground="#999" FontSize="12" />
+                                        <TextBlock x:Name="TurnPhaseText" Text="Transition" Foreground="#E91E63" FontSize="18" FontWeight="Bold" />
+                                    </StackPanel>
+                                    <TextBlock Text="🔄" FontSize="28" Grid.Column="1" VerticalAlignment="Center" />
+                                </Grid>
+                            </Border>
+
+                            <!-- 双板技术评分 -->
+                            <Border Background="#2D2D2D" CornerRadius="4" Padding="12" Margin="0">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="双板技术评分 (Snowboard Score)" Foreground="#999" FontSize="12" />
+                                        <TextBlock x:Name="SnowboardScoreText" Text="0/100" Foreground="#FF5722" FontSize="24" FontWeight="Bold" />
+                                    </StackPanel>
+                                    <TextBlock Text="🏆" FontSize="32" Grid.Column="1" VerticalAlignment="Center" />
                                 </Grid>
                             </Border>
                         </StackPanel>

@@ -21,6 +21,9 @@ public partial class MainWindow : Window
 {
     private readonly IVideoPlaybackService _videoPlaybackService;
     private readonly IPoseEstimationService _poseEstimationService;
+    private readonly ISnowboardAnalysisService _snowboardAnalysisService;
+    private readonly List<SnowboardMetrics> _recentSnowboardMetrics = new();
+    private SnowboardMetrics? _currentSnowboardMetrics;
     
     private bool _isPlaying = false;
     private CancellationTokenSource? _playCts;
@@ -38,6 +41,7 @@ public partial class MainWindow : Window
         // 手动创建服务实例
         _videoPlaybackService = new SimpleVideoPlaybackService();
         _poseEstimationService = new SimplePoseEstimationService();
+        _snowboardAnalysisService = new SimpleSnowboardAnalysisService();
         
         // 注入MediaElement到播放服务（两个视频同步播放）
         _videoPlaybackService.SetMediaElements(AnalyzedVideoPlayer, OriginalVideoPlayer);
@@ -47,6 +51,9 @@ public partial class MainWindow : Window
         
         // 订阅播放状态变更
         _videoPlaybackService.PlaybackStateChanged += OnPlaybackStateChanged;
+        
+        // 初始化图表（额外添加双板专项图表）
+        InitializeSnowboardPlots();
     }
 
     private void InitializePlots()
@@ -245,6 +252,22 @@ public partial class MainWindow : Window
         
         var metrics = _poseEstimationService.CalculateMetrics(frameResult);
         
+        // 生成双板数据
+        if (_snowboardAnalysisService != null)
+        {
+            var snowboardMetrics = _snowboardAnalysisService.AnalyzeSnowboardPoseAsync(frameResult).Result;
+            _currentSnowboardMetrics = snowboardMetrics;
+            _recentSnowboardMetrics.Add(snowboardMetrics);
+            
+            // 保持最近50帧数据
+            if (_recentSnowboardMetrics.Count > 50)
+            {
+                _recentSnowboardMetrics.RemoveAt(0);
+            }
+            
+            UpdateSnowboardUI(snowboardMetrics);
+        }
+        
         // 更新主界面数据
         SpeedText.Text = $"{metrics.SpeedKmh:F1} km/h";
         AngleText.Text = $"{metrics.EdgeAngle:F1}°";
@@ -287,4 +310,106 @@ public partial class MainWindow : Window
         _speedAnglePlotModel?.InvalidatePlot(true);
         _posturePlotModel?.InvalidatePlot(true);
     }
+
+    #region 双板专项分析
+
+    private PlotModel? _snowboardPlotModel;
+    private readonly LineSeries _leftBoardAngleSeries = new() { Title = "左板角度 (°)", Color = OxyColors.Cyan };
+    private readonly LineSeries _rightBoardAngleSeries = new() { Title = "右板角度 (°)", Color = OxyColors.Turquoise };
+    private readonly LineSeries _parallelismSeries = new() { Title = "平行度", Color = OxyColors.LimeGreen };
+    private readonly LineSeries _synchronizationSeries = new() { Title = "同步度", Color = OxyColors.Gold };
+
+    private void InitializeSnowboardPlots()
+    {
+        // 双板专项图表（暂时注释掉，避免UI布局问题，下一个版本完善）
+        // 先保持代码逻辑完整，但不添加到UI
+        _snowboardPlotModel = new PlotModel { Title = "双板专项指标" };
+        _snowboardPlotModel.Axes.Add(new LinearAxis { Position = AxisPosition.Left, Title = "角度 (°)", Minimum = -40, Maximum = 40, Key = "AngleAxis" });
+        _snowboardPlotModel.Axes.Add(new LinearAxis { Position = AxisPosition.Right, Title = "评分 (0-100)", Minimum = 0, Maximum = 100, Key = "ScoreAxis" });
+        _snowboardPlotModel.Axes.Add(new LinearAxis { Position = AxisPosition.Bottom, Title = "帧" });
+        _snowboardPlotModel.Series.Add(_leftBoardAngleSeries);
+        _snowboardPlotModel.Series.Add(_rightBoardAngleSeries);
+        _snowboardPlotModel.Series.Add(_parallelismSeries);
+        _snowboardPlotModel.Series.Add(_synchronizationSeries);
+    }
+
+    private async void AnalyzeSnowboardButton_Click(object sender, RoutedEventArgs e)
+    {
+        var videoInfo = new VideoInfo
+        {
+            TotalDuration = _videoPlaybackService.TotalDuration
+        };
+        
+        var progress = new Progress<double>(p => ProgressSlider.Value = p);
+        var cts = new CancellationTokenSource();
+        
+        // 清空旧数据
+        _leftBoardAngleSeries.Points.Clear();
+        _rightBoardAngleSeries.Points.Clear();
+        _parallelismSeries.Points.Clear();
+        _synchronizationSeries.Points.Clear();
+        _recentSnowboardMetrics.Clear();
+        
+        AnalyzeButton.Content = "⏳ 双板分析中...";
+        AnalyzeButton.IsEnabled = false;
+        
+        await foreach (var snowboardMetrics in _snowboardAnalysisService.AnalyzeSnowboardVideoAsync(videoInfo, progress, cts.Token))
+        {
+            _currentSnowboardMetrics = snowboardMetrics;
+            _recentSnowboardMetrics.Add(snowboardMetrics);
+            
+            // 保持最近100帧数据
+            if (_recentSnowboardMetrics.Count > 100)
+            {
+                _recentSnowboardMetrics.RemoveAt(0);
+            }
+            
+            AddSnowboardMetricsToPlots(snowboardMetrics);
+            UpdateSnowboardUI(snowboardMetrics);
+        }
+        
+        AnalyzeButton.Content = "🔍 开始分析";
+        AnalyzeButton.IsEnabled = true;
+        MessageBox.Show("双板专项分析完成！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    private void AddSnowboardMetricsToPlots(SnowboardMetrics metrics)
+    {
+        _leftBoardAngleSeries.Points.Add(new DataPoint(metrics.FrameNumber, metrics.BoardAngleLeft));
+        _rightBoardAngleSeries.Points.Add(new DataPoint(metrics.FrameNumber, metrics.BoardAngleRight));
+        _parallelismSeries.Points.Add(new DataPoint(metrics.FrameNumber, metrics.ParallelismScore));
+        _synchronizationSeries.Points.Add(new DataPoint(metrics.FrameNumber, metrics.SynchronizationScore));
+        
+        _snowboardPlotModel?.InvalidatePlot(true);
+    }
+
+    private void UpdateSnowboardUI(SnowboardMetrics metrics)
+    {
+        // 更新双板专项指标UI
+        LeftBoardAngleText.Text = $"{metrics.BoardAngleLeft:F1}°";
+        RightBoardAngleText.Text = $"{metrics.BoardAngleRight:F1}°";
+        BoardDistanceText.Text = $"{metrics.BoardDistance:F1} cm";
+        ParallelismText.Text = $"{metrics.ParallelismScore:F0}/100";
+        SynchronizationText.Text = $"{metrics.SynchronizationScore:F0}/100";
+        SnowboardScoreText.Text = $"{metrics.OverallSnowboardScore:F0}/100";
+        
+        // 更新转弯阶段显示
+        TurnPhaseText.Text = metrics.TurnPhase switch
+        {
+            SnowboardTurnPhase.Initiation => "发起 Initiation",
+            SnowboardTurnPhase.EdgeChange => "换刃 EdgeChange",
+            SnowboardTurnPhase.Carving => "刻滑 Carving",
+            SnowboardTurnPhase.Exit => "出弯 Exit",
+            SnowboardTurnPhase.Transition => "过渡 Transition",
+            _ => "未知"
+        };
+        
+        // 更新叠加层双板数据
+        OverlayLeftBoardText.Text = $"Left Board: {metrics.BoardAngleLeft:F1}°";
+        OverlayRightBoardText.Text = $"Right Board: {metrics.BoardAngleRight:F1}°";
+        OverlayParallelismText.Text = $"Parallelism: {metrics.ParallelismScore:F0}/100";
+        OverlaySnowboardScoreText.Text = $"Snowboard: {metrics.OverallSnowboardScore:F0}/100";
+    }
+
+    #endregion
 }
