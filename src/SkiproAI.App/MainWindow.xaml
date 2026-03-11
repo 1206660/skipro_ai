@@ -70,7 +70,7 @@
                         <StackPanel Grid.Column="0" Orientation="Horizontal" Margin="0 0 10 0">
                             <Button Content="📂 Primary" Command="{Binding OpenPrimaryVideoCommand}" Margin="0 0 5 0" Padding="8 4" />
                             <Button Content="📂 Secondary" Command="{Binding OpenSecondaryVideoCommand}" Margin="0 0 5 0" Padding="8 4" />
-                            <Button Content="{Binding IsPlaying ? '⏸️ Pause' : '▶️ Play'}" Command="{Binding PlayPauseCommand}" Margin="0 0 5 0" Padding="8 4" />
+                            <Button Content="{Binding PlayButtonText}" Command="{Binding PlayPauseCommand}" Margin="0 0 5 0" Padding="8 4" />
                             <Button Content="◀️ Prev" Command="{Binding PreviousFrameCommand}" Margin="0 0 5 0" Padding="8 4" />
                             <Button Content="Next ▶️" Command="{Binding NextFrameCommand}" Margin="0 0 5 0" Padding="8 4" />
                             <Button Content="🔍 Analyze" Command="{Binding AnalyzeVideoCommand}" Margin="0 0 5 0" Padding="8 4" />

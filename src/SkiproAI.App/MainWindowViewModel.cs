@@ -28,6 +28,9 @@ public partial class MainWindowViewModel : ObservableObject
     private bool _isPlaying = false;
     
     [ObservableProperty]
+    private string _playButtonText = "▶️ Play";
+    
+    [ObservableProperty]
     private double _progress = 0;
     
     [ObservableProperty]
@@ -307,5 +310,6 @@ public partial class MainWindowViewModel : ObservableObject
     private void OnPlaybackStateChanged(object? sender, EventArgs e)
     {
         IsPlaying = _videoPlaybackService.IsPlaying;
+        PlayButtonText = IsPlaying ? "⏸️ Pause" : "▶️ Play";
     }
 }
