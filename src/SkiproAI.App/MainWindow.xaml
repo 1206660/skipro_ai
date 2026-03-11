@@ -198,7 +198,7 @@
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="*" />
                                 </Grid.RowDefinitions>
-                                <TextBlock Text="Speed & Edge Angle" FontSize="14" FontWeight="Bold" Foreground="White" Grid.Row="0" />
+                                <TextBlock Text="Speed &amp; Edge Angle" FontSize="14" FontWeight="Bold" Foreground="White" Grid.Row="0" />
                                 <oxy:PlotView x:Name="SpeedAnglePlot" Grid.Row="1" Background="#2D2D2D" />
                             </Grid>
                         </Border>
