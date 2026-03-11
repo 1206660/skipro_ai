@@ -8,7 +8,7 @@
     <AssemblyName>SkiproAI</AssemblyName>
     <RootNamespace>SkiproAI.App</RootNamespace>
     <Version>0.1.0-mvp</Version>
-    <ApplicationIcon>Assets/Icons/app.ico</ApplicationIcon>
+    <!-- <ApplicationIcon>Assets/Icons/app.ico</ApplicationIcon> 暂时注释，缺少图标文件 -->
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.2.2" />
