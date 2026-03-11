@@ -6,21 +6,16 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>SkiproAI</AssemblyName>
     <RootNamespace>SkiproAI.App</RootNamespace>
-    <Version>1.0.0</Version>
+    <Version>0.1.0-mvp</Version>
     <ApplicationIcon>Assets/Icons/app.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\SkiproAI.Core\SkiproAI.Core.csproj" />
-    <ProjectReference Include="..\SkiproAI.Infrastructure\SkiproAI.Infrastructure.csproj" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.2.2" />
+    <PackageReference Include="FFmpeg.AutoGen" Version="6.0.0.1" />
+    <PackageReference Include="System.Drawing.Common" Version="8.0.0" />
   </ItemGroup>
   <ItemGroup>
     <Folder Include="Assets\Icons\" />
     <Folder Include="Assets\Images\" />
-    <Folder Include="Assets\Styles\" />
-    <Folder Include="Views\" />
-    <Folder Include="ViewModels\" />
-    <Folder Include="Commands\" />
-    <Folder Include="Converters\" />
-    <Folder Include="Behaviors\" />
   </ItemGroup>
 </Project>

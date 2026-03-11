@@ -1,6 +1,106 @@
-# Skipro AI
+# Skipro AI - MVP Version
 
-A .NET WPF-based AI assistant application.
+A .NET WPF-based AI-powered sports video analysis tool.
+
+## 🎯 MVP Version Features (1-day build)
+
+This is the minimal viable version with core functionality:
+
+### ✅ Implemented Features
+1. **Three-zone UI Layout**
+   - Upper zone: Video player with control bar
+   - Lower zone: Data display panel
+   - Responsive window layout
+
+2. **Basic Video Playback**
+   - Load local video files (mp4/avi/mov/mkv)
+   - Play/Pause control
+   - Progress bar seeking
+   - Time display
+
+3. **Frame-by-Frame Control**
+   - Previous frame button (← key)
+   - Next frame button (→ key)
+   - Space bar for play/pause toggle
+   - Frame number display
+
+4. **Basic Data Display**
+   - Real-time speed indicator
+   - Angle indicator
+   - G-Force indicator
+   - Frame count display
+   - Mock data generation for demonstration
+
+### 🚀 Upcoming Features
+- Dual video synchronized playback
+- AI motion analysis algorithm
+- Video data overlay
+- Advanced analytics dashboard
+- Data export functionality
+
+## Project Structure
+
+```
+skipro_ai/
+├── src/
+│   └── SkiproAI.App/              # WPF main application
+│       ├── App.xaml               # Application entry
+│       ├── App.xaml.cs
+│       ├── MainWindow.xaml        # Main window UI
+│       ├── MainWindow.xaml.cs     # Main window logic
+│       ├── MainWindowViewModel.cs # MVVM ViewModel
+│       ├── Assets/                # Static resources
+│       └── SkiproAI.App.csproj
+├── docs/                          # Documentation
+├── scripts/                       # Build scripts
+├── .gitignore
+├── README.md
+├── LICENSE
+└── SkiproAI.sln                   # Solution file
+```
+
+## Tech Stack
+
+- **.NET 8** - Target framework
+- **WPF** - UI framework
+- **MVVM** - Architecture pattern (CommunityToolkit.Mvvm)
+- **FFmpeg.AutoGen** - Video decoding
+- **System.Drawing.Common** - Image processing
+
+## Getting Started
+
+### Prerequisites
+
+- .NET 8 SDK
+- Windows 10/11 (WPF requirement)
+- FFmpeg shared libraries (place in output directory or system PATH)
+
+### Build
+
+```bash
+dotnet build SkiproAI.sln
+```
+
+### Run
+
+```bash
+dotnet run --project src/SkiproAI.App/SkiproAI.App.csproj
+```
+
+### Keyboard Shortcuts
+- `Ctrl + O` - Open video file
+- `Space` - Play/Pause
+- `←` - Previous frame
+- `→` - Next frame
+
+## Version
+
+Current: v0.1.0-mvp (1-day rapid development version)
+
+## License
+
+MIT
+
 
 ## Project Structure
 
