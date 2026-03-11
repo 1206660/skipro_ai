@@ -1,7 +1,5 @@
 using System;
 using System.Windows;
-using Microsoft.Extensions.DependencyInjection;
-using SkiproAI.App.Services;
 
 namespace SkiproAI.App;
 
@@ -25,22 +23,8 @@ public partial class App : Application
             args.Handled = true;
         };
         
-        var services = new ServiceCollection();
-        ConfigureServices(services);
-        var serviceProvider = services.BuildServiceProvider();
-
-        var mainWindow = serviceProvider.GetRequiredService<MainWindow>();
+        // 直接创建主窗口，不使用依赖注入
+        var mainWindow = new MainWindow();
         mainWindow.Show();
-    }
-
-    private void ConfigureServices(IServiceCollection services)
-    {
-        // 注册服务（极简版，保证可编译运行）
-        services.AddSingleton<IVideoPlaybackService, SimpleVideoPlaybackService>();
-        services.AddSingleton<IPoseEstimationService, SimplePoseEstimationService>();
-        services.AddSingleton<IProjectService, SimpleProjectService>();
-        
-        // 注册主窗口
-        services.AddTransient<MainWindow>();
     }
 }

@@ -31,13 +31,13 @@ public partial class MainWindow : Window
     private readonly LineSeries _balanceSeries = new() { Title = "Balance Score", Color = OxyColors.Teal };
     private readonly LineSeries _postureSeries = new() { Title = "Posture Score", Color = OxyColors.Red };
 
-    public MainWindow(
-        IVideoPlaybackService videoPlaybackService,
-        IPoseEstimationService poseEstimationService)
+    public MainWindow()
     {
         InitializeComponent();
-        _videoPlaybackService = videoPlaybackService;
-        _poseEstimationService = poseEstimationService;
+        
+        // 手动创建服务实例，避免依赖注入问题
+        _videoPlaybackService = new SimpleVideoPlaybackService();
+        _poseEstimationService = new SimplePoseEstimationService();
         
         // 注入MediaElement到播放服务
         _videoPlaybackService.SetMediaElements(PrimaryVideoPlayer, SecondaryVideoPlayer);
@@ -232,6 +232,13 @@ public partial class MainWindow : Window
     {
         var current = _videoPlaybackService.CurrentTime;
         var total = _videoPlaybackService.TotalDuration;
+        
+        // 修复Duration问题
+        if (PrimaryVideoPlayer.NaturalDuration.HasTimeSpan)
+        {
+            total = PrimaryVideoPlayer.NaturalDuration.TimeSpan;
+        }
+        
         TimeText.Text = $"{current:hh\\:mm\\:ss} / {total:hh\\:mm\\:ss}";
         ProgressSlider.Value = total.TotalSeconds > 0 ? current.TotalSeconds / total.TotalSeconds * 100 : 0;
     }
@@ -266,7 +273,7 @@ public partial class MainWindow : Window
         _balanceSeries.Points.Add(new DataPoint(metrics.FrameNumber, metrics.BalanceScore));
         _postureSeries.Points.Add(new DataPoint(metrics.FrameNumber, metrics.PostureScore));
         
-        _speedAnglePlotModel.InvalidatePlot(true);
-        _posturePlotModel.InvalidatePlot(true);
+        _speedAnglePlotModel?.InvalidatePlot(true);
+        _posturePlotModel?.InvalidatePlot(true);
     }
 }
