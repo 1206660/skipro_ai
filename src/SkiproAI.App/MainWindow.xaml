@@ -17,15 +17,17 @@
             <RowDefinition Height="5*" />
         </Grid.RowDefinitions>
 
-        <!-- 上部：视频播放区域 -->
-        <Border Grid.Row="0" Background="#1E1E1E" BorderBrush="#333" BorderThickness="0 0 0 1">
+        <!-- 上部：视频区域 -->
+        <Border Grid.Row="0" Background="#1E1E1E">
             <Grid>
                 <Grid.RowDefinitions>
+                    <!-- 视频显示区域 -->
                     <RowDefinition Height="*" />
+                    <!-- 控制条 -->
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
-                <!-- 双视频显示区域 -->
+                <!-- 双视频分屏 -->
                 <Grid Grid.Row="0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
@@ -68,39 +70,27 @@
 
                         <!-- 控制按钮 -->
                         <StackPanel Grid.Column="0" Orientation="Horizontal" Margin="0 0 10 0">
-                            <Button Content="📂 Primary" Command="{Binding OpenPrimaryVideoCommand}" Margin="0 0 5 0" Padding="8 4" />
-                            <Button Content="📂 Secondary" Command="{Binding OpenSecondaryVideoCommand}" Margin="0 0 5 0" Padding="8 4" />
-                            <Button Content="{Binding PlayButtonText}" Command="{Binding PlayPauseCommand}" Margin="0 0 5 0" Padding="8 4" />
-                            <Button Content="◀️ Prev" Command="{Binding PreviousFrameCommand}" Margin="0 0 5 0" Padding="8 4" />
-                            <Button Content="Next ▶️" Command="{Binding NextFrameCommand}" Margin="0 0 5 0" Padding="8 4" />
-                            <Button Content="🔍 Analyze" Command="{Binding AnalyzeVideoCommand}" Margin="0 0 5 0" Padding="8 4" />
-                            <Button Content="💾 Export" Command="{Binding ExportReportCommand}" Padding="8 4" />
+                            <Button x:Name="OpenPrimaryButton" Content="📂 Primary" Click="OpenPrimaryButton_Click" Margin="0 0 5 0" Padding="8 4" />
+                            <Button x:Name="OpenSecondaryButton" Content="📂 Secondary" Click="OpenSecondaryButton_Click" Margin="0 0 5 0" Padding="8 4" />
+                            <Button x:Name="PlayPauseButton" Content="▶️ Play" Click="PlayPauseButton_Click" Margin="0 0 5 0" Padding="8 4" />
+                            <Button x:Name="PrevFrameButton" Content="◀️ Prev" Click="PrevFrameButton_Click" Margin="0 0 5 0" Padding="8 4" />
+                            <Button x:Name="NextFrameButton" Content="Next ▶️" Click="NextFrameButton_Click" Margin="0 0 5 0" Padding="8 4" />
+                            <Button x:Name="AnalyzeButton" Content="🔍 Analyze" Click="AnalyzeButton_Click" Margin="0 0 5 0" Padding="8 4" />
                         </StackPanel>
 
                         <!-- 进度条 -->
                         <Slider x:Name="ProgressSlider" Grid.Column="1" 
-                                Minimum="0" Maximum="1" Value="{Binding Progress}"
+                                Minimum="0" Maximum="100" Value="0"
                                 Thumb.DragStarted="ProgressSlider_DragStarted"
                                 Thumb.DragCompleted="ProgressSlider_DragCompleted"
                                 Margin="0 0 10 0" />
 
                         <!-- 时间显示 -->
                         <StackPanel Grid.Column="2" Orientation="Horizontal">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="{Binding CurrentTime, StringFormat={}{0:hh\\:mm\\:ss}}"
-                                           Foreground="White" VerticalAlignment="Center"
-                                           FontFamily="Consolas" />
-                                <TextBlock Text=" / "
-                                           Foreground="White" VerticalAlignment="Center"
-                                           FontFamily="Consolas" />
-                                <TextBlock Text="{Binding TotalTime, StringFormat={}{0:hh\\:mm\\:ss}}"
-                                           Foreground="White" VerticalAlignment="Center"
-                                           FontFamily="Consolas" />
-                            </StackPanel>
-                            <CheckBox Content="Show Pose" Foreground="White" 
-                                      IsChecked="True" Margin="0 0 10 0" VerticalAlignment="Center" />
-                            <CheckBox Content="Show Metrics" Foreground="White" 
-                                      IsChecked="True" VerticalAlignment="Center" />
+                            <TextBlock x:Name="TimeText" 
+                                       Text="00:00:00 / 00:00:00"
+                                       Foreground="White" VerticalAlignment="Center"
+                                       FontFamily="Consolas" Margin="0 0 10 0" />
                         </StackPanel>
                     </Grid>
                 </Border>
@@ -122,67 +112,66 @@
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel>
                             <TextBlock Text="Current Frame Data" FontSize="16" FontWeight="Bold" Foreground="White" Margin="0 0 15 0" />
-                            <Separator Margin="0 10 0 15" Background="#444" />
 
                             <!-- 速度 -->
-                            <StackPanel Margin="0 0 0 15">
-                                <TextBlock Text="Speed" Foreground="#999" FontSize="12" />
-                                <TextBlock x:Name="SpeedText" Text="0.0 km/h" Foreground="#00FF88" FontSize="28" FontWeight="Bold" />
-                            </StackPanel>
+                            <Border Background="#2D2D2D" CornerRadius="4" Padding="10" Margin="0 0 0 10">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Speed" Foreground="#999" FontSize="12" Grid.Column="0" />
+                                    <TextBlock x:Name="SpeedText" Text="0.0 km/h" Foreground="#4CAF50" FontSize="20" FontWeight="Bold" Grid.Column="1" />
+                                </Grid>
+                            </Border>
 
-                            <!-- 边缘角度 -->
-                            <StackPanel Margin="0 0 0 15">
-                                <TextBlock Text="Edge Angle" Foreground="#999" FontSize="12" />
-                                <TextBlock x:Name="AngleText" Text="0.0°" Foreground="#00AAFF" FontSize="28" FontWeight="Bold" />
-                            </StackPanel>
+                            <!-- 刃角 -->
+                            <Border Background="#2D2D2D" CornerRadius="4" Padding="10" Margin="0 0 0 10">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Edge Angle" Foreground="#999" FontSize="12" Grid.Column="0" />
+                                    <TextBlock x:Name="AngleText" Text="0.0°" Foreground="#2196F3" FontSize="20" FontWeight="Bold" Grid.Column="1" />
+                                </Grid>
+                            </Border>
 
                             <!-- G力 -->
-                            <StackPanel Margin="0 0 0 15">
-                                <TextBlock Text="G-Force" Foreground="#999" FontSize="12" />
-                                <TextBlock x:Name="GForceText" Text="0.0 G" Foreground="#FFAA00" FontSize="28" FontWeight="Bold" />
-                            </StackPanel>
+                            <Border Background="#2D2D2D" CornerRadius="4" Padding="10" Margin="0 0 0 10">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="G-Force" Foreground="#999" FontSize="12" Grid.Column="0" />
+                                    <TextBlock x:Name="GForceText" Text="1.0 G" Foreground="#FF9800" FontSize="20" FontWeight="Bold" Grid.Column="1" />
+                                </Grid>
+                            </Border>
 
-                            <Separator Margin="0 10 0 15" Background="#444" />
+                            <!-- 膝角 -->
+                            <Border Background="#2D2D2D" CornerRadius="4" Padding="10" Margin="0 0 0 10">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Knee Angle" Foreground="#999" FontSize="12" Grid.Column="0" />
+                                    <TextBlock x:Name="KneeAngleText" Text="0.0°" Foreground="#9C27B0" FontSize="20" FontWeight="Bold" Grid.Column="1" />
+                                </Grid>
+                            </Border>
 
-                            <!-- 姿态指标 -->
-                            <TextBlock Text="Pose Metrics" FontSize="14" FontWeight="Bold" Foreground="White" Margin="0 0 10 10" />
-                            
-                            <StackPanel Margin="0 0 0 10">
-                                <TextBlock Text="Knee Angle" Foreground="#999" FontSize="11" />
-                                <TextBlock x:Name="KneeAngleText" Text="0.0°" Foreground="#FF6B6B" FontSize="20" FontWeight="Bold" />
-                            </StackPanel>
-
-                            <StackPanel Margin="0 0 0 10">
-                                <TextBlock Text="Hip Angle" Foreground="#999" FontSize="11" />
-                                <TextBlock x:Name="HipAngleText" Text="0.0°" Foreground="#4ECDC4" FontSize="20" FontWeight="Bold" />
-                            </StackPanel>
-
-                            <StackPanel Margin="0 0 0 10">
-                                <TextBlock Text="Shoulder Angle" Foreground="#999" FontSize="11" />
-                                <TextBlock x:Name="ShoulderAngleText" Text="0.0°" Foreground="#FFE66D" FontSize="20" FontWeight="Bold" />
-                            </StackPanel>
-
-                            <StackPanel Margin="0 0 0 10">
-                                <TextBlock Text="Balance Score" Foreground="#999" FontSize="11" />
-                                <ProgressBar x:Name="BalanceBar" Value="0" Maximum="100" Height="10" Margin="0 5 0 5" 
-                                             Foreground="#1A535C" Background="#333" />
-                                <TextBlock x:Name="BalanceText" Text="0 / 100" Foreground="White" FontSize="14" FontWeight="Bold" />
-                            </StackPanel>
-
-                            <StackPanel Margin="0 0 0 15">
-                                <TextBlock Text="Posture Score" Foreground="#999" FontSize="11" />
-                                <ProgressBar x:Name="PostureBar" Value="0" Maximum="100" Height="10" Margin="0 5 0 5" 
-                                             Foreground="#FF6B6B" Background="#333" />
-                                <TextBlock x:Name="PostureText" Text="0 / 100" Foreground="White" FontSize="14" FontWeight="Bold" />
-                            </StackPanel>
-
-                            <Separator Margin="0 10 0 15" Background="#444" />
-
-                            <!-- 帧号 -->
-                            <StackPanel>
-                                <TextBlock Text="Frame" Foreground="#999" FontSize="12" />
-                                <TextBlock x:Name="FrameText" Text="0 / 0" Foreground="White" FontSize="18" FontFamily="Consolas" />
-                            </StackPanel>
+                            <!-- 姿态评分 -->
+                            <Border Background="#2D2D2D" CornerRadius="4" Padding="10" Margin="0">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Posture Score" Foreground="#999" FontSize="12" Grid.Column="0" />
+                                    <TextBlock x:Name="PostureScoreText" Text="0/100" Foreground="#F44336" FontSize="20" FontWeight="Bold" Grid.Column="1" />
+                                </Grid>
+                            </Border>
                         </StackPanel>
                     </ScrollViewer>
                 </Border>
@@ -195,7 +184,7 @@
                             <RowDefinition Height="*" />
                         </Grid.RowDefinitions>
 
-                        <!-- 速度图表 -->
+                        <!-- 速度与角度图表 -->
                         <Border Grid.Row="0" Margin="0 0 0 5">
                             <Grid>
                                 <Grid.RowDefinitions>
@@ -203,18 +192,18 @@
                                     <RowDefinition Height="*" />
                                 </Grid.RowDefinitions>
                                 <TextBlock Text="Speed &amp; Edge Angle" FontSize="14" FontWeight="Bold" Foreground="White" Grid.Row="0" />
-                                <oxy:PlotView Model="{Binding SpeedAnglePlotModel}" Grid.Row="1" Background="#2D2D2D" />
+                                <oxy:PlotView x:Name="SpeedAnglePlot" Grid.Row="1" Background="#2D2D2D" />
                             </Grid>
                         </Border>
 
-                        <!-- 姿态得分图表 -->
+                        <!-- 姿态评分图表 -->
                         <Border Grid.Row="1" Margin="0 5 0 0">
                             <Grid>
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="*" />
                                 </Grid.RowDefinitions>
-                                <TextBlock Text="Posture &amp; Balance Score" FontSize="14" FontWeight="Bold" Foreground="White" Grid.Row="0" />
+                                <TextBlock Text="Posture &amp; Balance" FontSize="14" FontWeight="Bold" Foreground="White" Grid.Row="0" />
                                 <oxy:PlotView x:Name="PosturePlot" Grid.Row="1" Background="#2D2D2D" />
                             </Grid>
                         </Border>
